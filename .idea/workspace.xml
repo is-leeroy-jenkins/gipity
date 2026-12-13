@@ -5,13 +5,6 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="8e57c923-6b4e-425a-893b-39775ed7a32c" name="Changes" comment="updates">
-      <change afterPath="$PROJECT_DIR$/.idea/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/gipity-py.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/gipity.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gipity.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_8_27_2026_8_24_AM_[Changes]/shelved.patch" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_8_27_2026_8_24_AM__Changes_.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/gpt.py" beforeDir="false" afterPath="$PROJECT_DIR$/gpt.py" afterDir="false" />
     </list>
@@ -49,6 +42,65 @@
     &quot;accountId&quot;: &quot;78145f30-18cb-443d-a346-237522922b0e&quot;
   }
 }</component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.360996047155619" />
+      <entry key="MS500" value="1.9998728201174822" />
+      <entry key="S2" value="3.051787273066589" />
+      <entry key="S5" value="3.5552365035162303" />
+      <entry key="S10" value="3.764908650447078" />
+      <entry key="S30" value="3.918621409129442" />
+      <entry key="S60" value="3.958921288011333" />
+      <entry key="M2" value="3.979362321456763" />
+      <entry key="M5" value="3.9917212061003027" />
+      <entry key="M10" value="3.9958566388337555" />
+      <entry key="M15" value="3.9972368775083464" />
+      <entry key="M30" value="3.998617997702638" />
+      <entry key="H1" value="3.9993088885519597" />
+      <entry key="H2" value="3.999654416696579" />
+      <entry key="H4" value="3.999827201452869" />
+      <entry key="D1" value="3.9999711992843996" />
+      <entry key="W1" value="3.9999958855886018" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.2875783221362196" />
+      <entry key="MS500" value="1.9658411908426425" />
+      <entry key="S2" value="3.0232972894735815" />
+      <entry key="S5" value="3.5395697990070283" />
+      <entry key="S10" value="3.7561659515899346" />
+      <entry key="S30" value="3.915482951717375" />
+      <entry key="S60" value="3.957322537264413" />
+      <entry key="M2" value="3.9785554491542876" />
+      <entry key="M5" value="3.9913966428260483" />
+      <entry key="M10" value="3.9956940535389514" />
+      <entry key="M15" value="3.9971284197383032" />
+      <entry key="M30" value="3.9985637350073304" />
+      <entry key="H1" value="3.9992817487473187" />
+      <entry key="H2" value="3.99964084467946" />
+      <entry key="H4" value="3.9998204149155403" />
+      <entry key="D1" value="3.999970068121399" />
+      <entry key="W1" value="3.9999957239920887" />
+    </decayedShown>
+  </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 4
 }</component>
@@ -124,15 +176,7 @@
       <workItem from="1787833084806" duration="483000" />
       <workItem from="1787833831188" duration="266000" />
       <workItem from="1788086805453" duration="2276000" />
-      <workItem from="1797183978658" duration="1539000" />
-    </task>
-    <task id="LOCAL-00024" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781391272858</created>
-      <option name="number" value="00024" />
-      <option name="presentableId" value="LOCAL-00024" />
-      <option name="project" value="LOCAL" />
-      <updated>1781391272858</updated>
+      <workItem from="1797183978658" duration="2686000" />
     </task>
     <task id="LOCAL-00025" summary="updates">
       <option name="closed" value="true" />
@@ -518,7 +562,15 @@
       <option name="project" value="LOCAL" />
       <updated>1788089792832</updated>
     </task>
-    <option name="localTasksCounter" value="73" />
+    <task id="LOCAL-00073" summary="updates">
+      <option name="closed" value="true" />
+      <created>1797185845189</created>
+      <option name="number" value="00073" />
+      <option name="presentableId" value="LOCAL-00073" />
+      <option name="project" value="LOCAL" />
+      <updated>1797185845191</updated>
+    </task>
+    <option name="localTasksCounter" value="74" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

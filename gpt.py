@@ -330,6 +330,7 @@ class GPT:
 						raise RuntimeError( block.refusal )
 		self.output_text = self.response.output_text or None
 		return self.output_text
+
 class Chat( GPT ):
 	"""Provide Chat workflow support.
 	
@@ -395,7 +396,17 @@ class Chat( GPT ):
 	file: Optional[ FileObject ]
 	purpose: Optional[ str ]
 	
-	def __init__( self, model: str='gpt-5.4-mini', prompt: str=None, temperature: float = None, top_p: float = None, presense: float = None, presence: float = None, store: bool = None, stream: bool = None, stops: List[ str ]=None, response_format: Dict[ str, Any ]=None, number: int=None, instruct: str=None, context: List[ Dict[ str, str ] ]=None, allowed_domains: List[ str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, max_tools: int=None, tool_choice: str=None, file_path: str=None, background: bool = None, is_parallel: bool = None, max_tokens: int=None, frequency: float = None, input: List[ Dict[ str, Any ] ]=None, file_ids: List[ str ]=None, previous_id: str=None, conversation_id: str=None, reasoning: Dict[ str, str ] | str = None, output_text: str=None, max_search_results: int=None, content: str=None, vector_store_ids: List[ str ]=None ) -> None:
+	def __init__( self, model: str='gpt-5.4-mini', prompt: str=None, temperature: float=None,
+		top_p: float=None, presense: float=None, presence: float=None,
+		store: bool=None, stream: bool=None, stops: List[ str ]=None,
+		response_format: Dict[ str, Any ]=None, number: int=None, instruct: str=None,
+		context: List[ Dict[ str, str ] ]=None, allowed_domains: List[ str ]=None,
+		include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, max_tools: int=None,
+		tool_choice: str=None, file_path: str=None, background: bool=None, is_parallel: bool=None,
+		max_tokens: int=None, frequency: float=None, input: List[ Dict[ str, Any ] ]=None,
+		file_ids: List[ str ]=None, previous_id: str=None, conversation_id: str=None,
+		reasoning: Dict[ str, str ] | str=None, output_text: str=None, max_search_results: int=None,
+		content: str=None, vector_store_ids: List[ str ]=None ) -> None:
 		"""Initialize Chat.
 
 		Purpose:
@@ -637,7 +648,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def normalize_reasoning_effort( self, reasoning: str | Dict[ str, str ]=None, model: str=None ) -> str | None:
+	def normalize_reasoning_effort( self, reasoning: str | Dict[ str, str ]=None,
+		model: str=None ) -> str | None:
 		"""Normalize reasoning effort.
 
 		Purpose:
@@ -671,7 +683,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_reasoning( self, reasoning: str | Dict[ str, str ]=None, model: str=None ) -> Dict[ str, str ] | None:
+	def build_reasoning( self, reasoning: str | Dict[ str, str ]=None,
+		model: str=None ) -> Dict[ str, str ] | None:
 		"""Build reasoning.
 
 		Purpose:
@@ -735,7 +748,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_input( self, prompt: str, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None ) -> List[ Dict[ str, Any ] ]:
+	def build_input( self, prompt: str, context: List[ Dict[ str, str ] ]=None,
+		input_data: List[ Dict[ str, Any ] ]=None ) -> List[ Dict[ str, Any ] ]:
 		"""Build input.
 
 		Purpose:
@@ -779,7 +793,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_tools( self, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, vector_store_ids: List[ str ]=None ) -> List[ Dict[ str, Any ] ] | None:
+	def build_tools( self, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None,
+		vector_store_ids: List[ str ]=None ) -> List[ Dict[ str, Any ] ] | None:
 		"""Build tools.
 
 		Purpose:
@@ -841,7 +856,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_tool_choice( self, tool_choice: str=None, tools: List[ Dict[ str, Any ] ]=None ) -> str | None:
+	def build_tool_choice( self, tool_choice: str=None,
+		tools: List[ Dict[ str, Any ] ]=None ) -> str | None:
 		"""Build tool choice.
 
 		Purpose:
@@ -871,7 +887,8 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_include( self, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None ) -> List[ str ] | None:
+	def build_include( self, include: List[ str ]=None,
+		tools: List[ Dict[ str, Any ] ]=None ) -> List[ str ] | None:
 		"""Build include.
 
 		Purpose:
@@ -942,7 +959,15 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_request( self, prompt: str, model: str, temperature: float = None, format: Dict[ str, Any ] | str=None, top_p: float = None, frequency: float = None, max_tools: int=None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, background: bool = False, reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, previous_id: str=None, tool_choice: str=None, is_parallel: bool = None, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None, vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> Dict[ str, Any ]:
+	def build_request( self, prompt: str, model: str, temperature: float=None,
+		format: Dict[ str, Any ] | str=None, top_p: float=None, frequency: float=None,
+		max_tools: int=None, presence: float=None, max_tokens: int=None, store: bool=None,
+		stream: bool=None, instruct: str=None, background: bool=False,
+		reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None,
+		tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None,
+		previous_id: str=None, tool_choice: str=None, is_parallel: bool = None,
+		context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None,
+		vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> Dict[ str, Any ]:
 		"""Build request.
 
 		Purpose:
@@ -1085,7 +1110,15 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def generate_text( self, prompt: str, model: str, temperature: float = None, format: Dict[ str, Any ] | str=None, top_p: float = None, frequency: float = None, max_tools: int=None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, background: bool = False, reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, previous_id: str=None, tool_choice: str=None, is_parallel: bool = None, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None, vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> str | None:
+	def generate_text( self, prompt: str, model: str, temperature: float = None,
+		format: Dict[ str, Any ] | str=None, top_p: float=None, frequency: float=None,
+		max_tools: int=None, presence: float=None, max_tokens: int=None, store: bool=None,
+		stream: bool=None, instruct: str=None, background: bool=False,
+		reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None,
+		tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None,
+		previous_id: str=None, tool_choice: str=None, is_parallel: bool=None,
+		context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None,
+		vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> str | None:
 		"""Generate text.
 
 		Purpose:
@@ -1291,7 +1324,17 @@ class Images( GPT ):
 	backcolor: Optional[ str ]
 	compression: Optional[ float ]
 	
-	def __init__( self, prompt: str=None, model: str='gpt-image-2.6-flare', temperature: float = None, top_p: float = None, presence: float = None, frequency: float = None, max_tokens: int=None, store: bool = None, stream: bool = False, backcolor: str=None, instruct: str=None, background: bool = None, number: int=None, image_format: str=None, include: List[ str ]=None, tools: List[ Dict[ str, str ] ]=None, max_tools: int=None, respose_format: Dict[ str, str ]=None, response_format: Dict[ str, str ]=None, tool_choice: str=None, image_path: str=None, is_parallel: bool = None, input: List[ Dict[ str, str ] ]=None, previous_id: str=None, reasoning: Dict[ str, str ]=None, input_text: str=None, image_url: str=None, content: List[ Dict[ str, str ] ]=None, quality: str=None, size: str=None, detail: str=None, style: str=None, compression: float = None ) -> None:
+	def __init__( self, prompt: str=None, model: str='gpt-image-2.6-flare',
+		temperature: float=None, top_p: float=None, presence: float=None,
+		frequency: float=None, max_tokens: int=None, store: bool=None, stream: bool = False,
+		backcolor: str=None, instruct: str=None, background: bool = None, number: int=None,
+		image_format: str=None, include: List[ str ]=None, tools: List[ Dict[ str, str ] ]=None,
+		max_tools: int=None, respose_format: Dict[ str, str ]=None,
+		response_format: Dict[ str, str ]=None, tool_choice: str=None, image_path: str=None,
+		is_parallel: bool = None, input: List[ Dict[ str, str ] ]=None, previous_id: str=None,
+		reasoning: Dict[ str, str ]=None, input_text: str=None, image_url: str=None,
+		content: List[ Dict[ str, str ] ]=None, quality: str=None, size: str=None, detail: str=None,
+		style: str=None, compression: float = None ) -> None:
 		"""Initialize Images.
 
 		Purpose:
@@ -1790,7 +1833,10 @@ class Images( GPT ):
 		if self.output_compression is not None:
 			self.request[ 'output_compression' ] = self.output_compression
 		return self.request
-	def generate( self, prompt: str, number: int=1, model: str='gpt-image-2.6-flare', size: str='1024x1024', quality: str='auto', fmt: str='jpeg', compression: float = None, background: str=None ) -> str | bytes | list[ str | bytes ] | None:
+	
+	def generate( self, prompt: str, number: int=1, model: str='gpt-image-2.6-flare',
+		size: str='1024x1024', quality: str='auto', fmt: str='jpeg',
+		compression: float=None, background: str=None ) -> str | bytes | list[ str | bytes ]:
 		"""Generate.
 
 		Purpose:
@@ -1840,7 +1886,9 @@ class Images( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def analyze( self, text: str, path: str, instruct: str=None, model: str='gpt-5.4-mini', max_tokens: int=None, temperature: float = None, include: List[ str ]=None, store: bool = None, stream: bool = None, detail: str='auto' ) -> str | None:
+	def analyze( self, text: str, path: str, instruct: str=None, model: str='gpt-5.4-mini',
+		max_tokens: int=None, temperature: float = None, include: List[ str ]=None,
+		store: bool=None, stream: bool=None, detail: str='auto' ) -> str | None:
 		"""Analyze.
 
 		Purpose:
@@ -1919,7 +1967,9 @@ class Images( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def edit( self, prompt: str, path: str, model: str='gpt-image-2.6-flare', size: str='1024x1024', quality: str='auto', fmt: str='jpeg', compression: float = None, background: str=None, number: int=1 ) -> str | bytes | list[ str | bytes ] | None:
+	def edit( self, prompt: str, path: str, model: str='gpt-image-2.6-flare', size: str='1024x1024',
+		quality: str='auto', fmt: str='jpeg', compression: float = None, background: str=None,
+		number: int=1 ) -> str | bytes | list[ str | bytes ] | None:
 		"""Edit.
 
 		Purpose:
