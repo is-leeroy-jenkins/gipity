@@ -133,6 +133,10 @@ The attached `app.py` exposes the following Streamlit modes.
 
 ## 🏛️ Architecture
 
+![](https://github.com/is-leeroy-jenkins/gipity/blob/main/docs/images/gipity-architecture.png)
+
+___ 
+
 ```text
 Streamlit UI
     │
