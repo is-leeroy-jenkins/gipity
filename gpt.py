@@ -4381,7 +4381,8 @@ class VectorStores( GPT ):
 		"""
 		try:
 			throw_if( 'file_id', file_id )
-			if not isinstance( file_id, str ) or not file_id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in file_id ):
+			if not isinstance( file_id, str ) or not file_id.isascii( ) or not all(
+					c.isalnum( ) or c in '_-' for c in file_id ):
 				raise ValueError( 'Invalid file_id.' )
 			return file_id
 		except Exception as e:
@@ -4409,7 +4410,8 @@ class VectorStores( GPT ):
 		"""
 		try:
 			throw_if( 'batch_id', batch_id )
-			if not isinstance( batch_id, str ) or not batch_id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in batch_id ):
+			if not isinstance( batch_id, str ) or not batch_id.isascii( ) or not all(
+					c.isalnum( ) or c in '_-' for c in batch_id ):
 				raise ValueError( 'Invalid batch_id.' )
 			return batch_id
 		except Exception as e:
@@ -4498,7 +4500,8 @@ class VectorStores( GPT ):
 		try:
 			if days is None and anchor is None:
 				return None
-			if anchor not in ( None, 'last_active_at' ) or type( days ) is not int or not 1 <= days <= 365:
+			if anchor not in (None, 'last_active_at') or type(
+					days ) is not int or not 1 <= days <= 365:
 				raise ValueError( 'Expiration requires last_active_at and 1 to 365 whole days.' )
 			return { 'anchor': 'last_active_at', 'days': days }
 		except Exception as e:
@@ -4509,7 +4512,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_chunking_strategy( self, strategy: str='auto', max_chunk_size_tokens: int=None, chunk_overlap_tokens: int=None ) -> Dict[ str, Any ] | None:
+	def build_chunking_strategy( self, strategy: str='auto', max_chunk_size_tokens: int=None,
+		chunk_overlap_tokens: int=None ) -> Dict[ str, Any ] | None:
 		"""Build chunking strategy.
 
 		Purpose:
@@ -4538,7 +4542,8 @@ class VectorStores( GPT ):
 				raise ValueError( 'Chunk size must be an integer from 100 to 4096.' )
 			overlap = min( 400, size // 2 ) if chunk_overlap_tokens is None else chunk_overlap_tokens
 			if type( overlap ) is not int or not 0 <= overlap <= size // 2:
-				raise ValueError( 'Overlap must be a nonnegative integer no larger than half the chunk size.' )
+				msg = 'Overlap must be a nonnegative integer no larger than half the chunk size.'
+				raise ValueError( msg )
 			return { 'type': 'static', 'static': { 'max_chunk_size_tokens': size, 'chunk_overlap_tokens': overlap } }
 		except Exception as e:
 			exception = Error( e )
@@ -4566,20 +4571,15 @@ class VectorStores( GPT ):
 		try:
 			throw_if( 'store', store )
 			source = store if isinstance( store, dict ) else store.model_dump( )
-			return {
-					'id': source.get( 'id' ),
-					'name': source.get( 'name' ),
-					'description': source.get( 'description' ),
-					'created_at': source.get( 'created_at' ),
-					'object': source.get( 'object' ),
-					'usage_bytes': source.get( 'usage_bytes' ),
-					'file_counts': source.get( 'file_counts' ),
-					'status': source.get( 'status' ),
-					'expires_after': source.get( 'expires_after' ),
-					'expires_at': source.get( 'expires_at' ),
-					'last_active_at': source.get( 'last_active_at' ),
-					'metadata': source.get( 'metadata' ),
-			}
+			return { 'id': source.get( 'id' ), 'name': source.get( 'name' ),
+				'description': source.get( 'description' ),
+				'created_at': source.get( 'created_at' ), 'object': source.get( 'object' ),
+				'usage_bytes': source.get( 'usage_bytes' ),
+				'file_counts': source.get( 'file_counts' ), 'status': source.get( 'status' ),
+				'expires_after': source.get( 'expires_after' ),
+				'expires_at': source.get( 'expires_at' ),
+				'last_active_at': source.get( 'last_active_at' ),
+				'metadata': source.get( 'metadata' ), }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -4606,17 +4606,13 @@ class VectorStores( GPT ):
 		try:
 			throw_if( 'file', file )
 			source = file if isinstance( file, dict ) else file.model_dump( )
-			return {
-					'id': source.get( 'id' ),
-					'object': source.get( 'object' ),
-					'created_at': source.get( 'created_at' ),
-					'vector_store_id': source.get( 'vector_store_id' ),
-					'status': source.get( 'status' ),
-					'last_error': source.get( 'last_error' ),
-					'chunking_strategy': source.get( 'chunking_strategy' ),
-					'attributes': source.get( 'attributes' ),
-					'usage_bytes': source.get( 'usage_bytes' ),
-			}
+			return { 'id': source.get( 'id' ), 'object': source.get( 'object' ),
+				'created_at': source.get( 'created_at' ),
+				'vector_store_id': source.get( 'vector_store_id' ),
+				'status': source.get( 'status' ), 'last_error': source.get( 'last_error' ),
+				'chunking_strategy': source.get( 'chunking_strategy' ),
+				'attributes': source.get( 'attributes' ),
+				'usage_bytes': source.get( 'usage_bytes' ), }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -4643,14 +4639,10 @@ class VectorStores( GPT ):
 		try:
 			throw_if( 'batch', batch )
 			source = batch if isinstance( batch, dict ) else batch.model_dump( )
-			return {
-					'id': source.get( 'id' ),
-					'object': source.get( 'object' ),
-					'created_at': source.get( 'created_at' ),
-					'vector_store_id': source.get( 'vector_store_id' ),
-					'status': source.get( 'status' ),
-					'file_counts': source.get( 'file_counts' ),
-			}
+			return { 'id': source.get( 'id' ), 'object': source.get( 'object' ),
+				'created_at': source.get( 'created_at' ),
+				'vector_store_id': source.get( 'vector_store_id' ),
+				'status': source.get( 'status' ), 'file_counts': source.get( 'file_counts' ), }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -4680,14 +4672,9 @@ class VectorStores( GPT ):
 			rows = [ ]
 			for item in items:
 				source = item if isinstance( item, dict ) else item.model_dump( )
-				rows.append(
-					{
-							'file_id': source.get( 'file_id' ),
-							'filename': source.get( 'filename' ),
-							'score': source.get( 'score' ),
-							'attributes': source.get( 'attributes' ),
-							'content': source.get( 'content' ),
-					} )
+				rows.append( { 'file_id': source.get( 'file_id' ), 'filename': source.get( 'filename' ),
+						'score': source.get( 'score' ), 'attributes': source.get( 'attributes' ),
+						'content': source.get( 'content' ), } )
 			
 			return rows
 		except Exception as e:
@@ -4698,7 +4685,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 
-	def apply_file_options( self, attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> None:
+	def apply_file_options( self, attributes: Dict[ str, Any ]=None,
+		chunking_strategy: Dict[ str, Any ]=None ) -> None:
 		"""Apply file indexing settings.
 
 		Purpose:
@@ -4720,8 +4708,10 @@ class VectorStores( GPT ):
 			for key, value in attributes.items( ):
 				if not isinstance( key, str ) or not key or len( key ) > 64:
 					raise ValueError( 'Attribute keys must contain 1 to 64 characters.' )
-				if not isinstance( value, ( str, int, float, bool ) ) or ( isinstance( value, str ) and len( value ) > 512 ):
-					raise ValueError( 'Expected a number, boolean or string of up to 512 characters.' )
+				if not isinstance( value, (str, int, float, bool) ) or (
+						isinstance( value, str ) and len( value ) > 512):
+					raise ValueError(
+						'Expected a number, boolean or string of up to 512 characters.' )
 			self.request[ 'attributes' ] = attributes
 		if chunking_strategy is None:
 			return
@@ -4733,12 +4723,14 @@ class VectorStores( GPT ):
 		settings = chunking_strategy[ 'static' ]
 		if chunking_strategy[ 'type' ] != 'static' or not isinstance( settings, dict ):
 			raise ValueError( 'Invalid static chunking configuration.' )
-		if set( settings ) != { 'max_chunk_size_tokens', 'chunk_overlap_tokens' } or None in settings.values( ):
+		if set( settings ) != { 'max_chunk_size_tokens',
+			'chunk_overlap_tokens' } or None in settings.values( ):
 			raise ValueError( 'Static chunking requires a size and overlap.' )
 		self.request[ 'chunking_strategy' ] = self.build_chunking_strategy( 'static',
 			settings[ 'max_chunk_size_tokens' ], settings[ 'chunk_overlap_tokens' ] )
 
-	def apply_store_options( self, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None ) -> None:
+	def apply_store_options( self, metadata: Dict[ str, Any ]=None,
+		expires_after: Dict[ str, Any ]=None ) -> None:
 		"""Apply vector store fields.
 
 		Purpose:
@@ -4758,15 +4750,21 @@ class VectorStores( GPT ):
 			if not isinstance( metadata, dict ) or len( metadata ) > 16:
 				raise ValueError( 'Expected up to 16 metadata entries.' )
 			for key, value in metadata.items( ):
-				if not isinstance( key, str ) or not key or len( key ) > 64 or not isinstance( value, str ) or len( value ) > 512:
-					raise ValueError( 'Metadata requires string keys up to 64 characters and string values up to 512.' )
+				if not isinstance( key, str ) or not key or len( key ) > 64 or not isinstance(
+						value, str ) or len( value ) > 512:
+					raise ValueError(
+						'Metadata requires string keys up to 64 characters and string values up to '
+						'512.' )
 			self.request[ 'metadata' ] = metadata
 		if expires_after is not None:
-			if not isinstance( expires_after, dict ) or set( expires_after ) != { 'anchor', 'days' } or None in expires_after.values( ):
+			if not isinstance( expires_after, dict ) or set( expires_after ) != { 'anchor',
+				'days' } or None in expires_after.values( ):
 				raise ValueError( 'Expiration requires last_active_at and days.' )
-			self.request[ 'expires_after' ] = self.build_expires_after( expires_after[ 'anchor' ], expires_after[ 'days' ] )
+			self.request[ 'expires_after' ] = self.build_expires_after( expires_after[ 'anchor' ],
+				expires_after[ 'days' ] )
 
-	def build_page( self, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> Dict[ str, Any ]:
+	def build_page( self, limit: int=100, order: str='desc', after: str=None,
+		before: str=None ) -> Dict[ str, Any ]:
 		"""Prepare a cursor request.
 
 		Purpose:
@@ -4789,14 +4787,17 @@ class VectorStores( GPT ):
 		if after is not None and before is not None:
 			raise ValueError( 'Provide at most one cursor.' )
 		page = { 'limit': limit, 'order': order }
-		for key, value in ( ( 'after', after ), ( 'before', before ) ):
+		for key, value in (('after', after), ('before', before)):
 			if value is not None:
-				if not isinstance( value, str ) or not value or not value.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in value ):
+				if not isinstance( value, str ) or not value or not value.isascii( ) or not all(
+						c.isalnum( ) or c in '_-' for c in value ):
 					raise ValueError( 'Invalid cursor.' )
 				page[ key ] = value
 		return page
 
-	def create( self, name: str, description: str=None, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None, file_ids: List[ str ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def create( self, name: str, description: str=None, metadata: Dict[ str, Any ]=None,
+		expires_after: Dict[ str, Any ]=None, file_ids: List[ str ]=None,
+		chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Create.
 
 		Purpose:
@@ -4844,7 +4845,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_stores( self, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
+	def list_stores( self, limit: int=100, order: str='desc', after: str=None,
+		before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List stores.
 
 		Purpose:
@@ -4895,12 +4897,8 @@ class VectorStores( GPT ):
 		try:
 			self.store_id = self.validate_store_id( store_id )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'vector_store_id': self.store_id,
-			}
-			
-			self.response = self.client.vector_stores.retrieve(
-				vector_store_id=self.store_id )
+			self.request = { 'vector_store_id': self.store_id, }
+			self.response = self.client.vector_stores.retrieve( vector_store_id=self.store_id )
 			self.vector_store = self.normalize_vector_store( self.response )
 			return self.vector_store
 		except Exception as e:
@@ -4911,7 +4909,9 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def update( self, store_id: str, name: str=None, description: str=None, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def update( self, store_id: str, name: str=None, description: str=None,
+		metadata: Dict[ str, Any ]=None,
+		expires_after: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Update.
 
 		Purpose:
@@ -4933,7 +4933,8 @@ class VectorStores( GPT ):
 		try:
 			self.store_id = self.validate_store_id( store_id )
 			if description is not None:
-				raise ValueError( 'OpenAI supports a vector store description only during creation.' )
+				msg = 'OpenAI supports a vector store description only during creation.'
+				raise ValueError( msg )
 			self.request = { }
 			if name is not None:
 				self.name = self.validate_store_name( name )
@@ -4942,8 +4943,7 @@ class VectorStores( GPT ):
 			if not self.request:
 				return self.retrieve( self.store_id )
 			self.client = OpenAI( api_key=self.api_key )
-			self.response = self.client.vector_stores.update(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.update( vector_store_id=self.store_id,
 				**self.request )
 			
 			self.vector_store = self.normalize_vector_store( self.response )
@@ -4974,14 +4974,10 @@ class VectorStores( GPT ):
 		try:
 			self.store_id = self.validate_store_id( store_id )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'vector_store_id': self.store_id,
-			}
-			
-			self.response = self.client.vector_stores.delete(
-				vector_store_id=self.store_id )
-			
-			return self.response if isinstance( self.response, dict ) else self.response.model_dump( )
+			self.request = { 'vector_store_id': self.store_id, }
+			self.response = self.client.vector_stores.delete( vector_store_id=self.store_id )
+			return self.response if isinstance(
+				self.response, dict ) else self.response.model_dump( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -4990,7 +4986,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def attach_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def attach_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None,
+		chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Attach file.
 
 		Purpose:
@@ -5012,12 +5009,9 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'file_id': self.file_id,
-			}
+			self.request = { 'file_id': self.file_id, }
 			self.apply_file_options( attributes, chunking_strategy )
-			self.response = self.client.vector_stores.files.create(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.files.create( vector_store_id=self.store_id,
 				**self.request )
 			
 			self.vector_file = self.normalize_vector_store_file( self.response )
@@ -5030,7 +5024,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def list( self, store_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
+	def list( self, store_id: str, limit: int=100, order: str='desc', after: str=None,
+		before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List.
 
 		Purpose:
@@ -5051,7 +5046,8 @@ class VectorStores( GPT ):
 		"""
 		try:
 			throw_if( 'store_id', store_id )
-			return self.list_files( store_id=store_id, limit=limit, order=order, after=after, before=before )
+			return self.list_files( store_id=store_id, limit=limit, order=order,
+				after=after, before=before )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -5060,7 +5056,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_files( self, store_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
+	def list_files( self, store_id: str, limit: int=100, order: str='desc', after: str=None,
+		before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List files.
 
 		Purpose:
@@ -5083,8 +5080,7 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.request = self.build_page( limit, order, after, before )
 			self.client = OpenAI( api_key=self.api_key )
-			self.response = self.client.vector_stores.files.list(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.files.list( vector_store_id=self.store_id,
 				**self.request )
 			
 			items = self.response if after is None and before is None else self.response.data
@@ -5118,9 +5114,7 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
 			self.client = OpenAI( api_key=self.api_key )
-			
-			self.response = self.client.vector_stores.files.retrieve(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.files.retrieve( vector_store_id=self.store_id,
 				file_id=self.file_id )
 			
 			self.vector_file = self.normalize_vector_store_file( self.response )
@@ -5133,7 +5127,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def update_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def update_file( self, store_id: str, file_id: str,
+		attributes: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Update file.
 
 		Purpose:
@@ -5193,9 +5188,7 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
 			self.client = OpenAI( api_key=self.api_key )
-			
-			self.response = self.client.vector_stores.files.delete(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.files.delete( vector_store_id=self.store_id,
 				file_id=self.file_id )
 			
 			return self.response if isinstance( self.response, dict ) else self.response.model_dump( )
@@ -5241,7 +5234,9 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def create_file_batch( self, store_id: str, file_ids: List[ str ], attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def create_file_batch( self, store_id: str, file_ids: List[ str ],
+		attributes: Dict[ str, Any ]=None,
+		chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Create file batch.
 
 		Purpose:
@@ -5260,9 +5255,9 @@ class VectorStores( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
+			throw_if( 'file_ids', file_ids )
 			self.store_id = self.validate_store_id( store_id )
 			self.client = OpenAI( api_key=self.api_key )
-			throw_if( 'file_ids', file_ids )
 			ids = self.validate_file_ids( file_ids )
 			if len( ids ) > 2000:
 				raise ValueError( 'Vector store file batches cannot exceed 2000 files.' )
@@ -5303,10 +5298,8 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.batch_id = self.validate_batch_id( batch_id )
 			self.client = OpenAI( api_key=self.api_key )
-			
 			self.response = self.client.vector_stores.file_batches.retrieve(
-				vector_store_id=self.store_id,
-				batch_id=self.batch_id )
+				vector_store_id=self.store_id, batch_id=self.batch_id )
 			
 			self.file_batch = self.normalize_file_batch( self.response )
 			return self.file_batch
@@ -5318,7 +5311,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_file_batch_files( self, store_id: str, batch_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
+	def list_file_batch_files( self, store_id: str, batch_id: str, limit: int=100,
+		order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List file batch files.
 
 		Purpose:
@@ -5376,10 +5370,8 @@ class VectorStores( GPT ):
 			self.store_id = self.validate_store_id( store_id )
 			self.batch_id = self.validate_batch_id( batch_id )
 			self.client = OpenAI( api_key=self.api_key )
-			
 			self.response = self.client.vector_stores.file_batches.cancel(
-				vector_store_id=self.store_id,
-				batch_id=self.batch_id )
+				vector_store_id=self.store_id, batch_id=self.batch_id )
 			
 			self.file_batch = self.normalize_file_batch( self.response )
 			return self.file_batch
@@ -5391,7 +5383,9 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def search( self, store_id: str, query: str, max_num_results: int=10, filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None, rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
+	def search( self, store_id: str, query: str, max_num_results: int=10,
+		filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None,
+		rewrite_query: bool=None ) -> List[ Dict[ str, Any ] ]:
 		"""Search.
 
 		Purpose:
@@ -5415,8 +5409,8 @@ class VectorStores( GPT ):
 			throw_if( 'store_id', store_id )
 			throw_if( 'query', query )
 			return self.search_store( store_id=store_id, query=query,
-				max_num_results=max_num_results,
-				filters=filters, ranking_options=ranking_options, rewrite_query=rewrite_query )
+				max_num_results=max_num_results, filters=filters, ranking_options=ranking_options,
+				rewrite_query=rewrite_query )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -5425,7 +5419,9 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def search_store( self, store_id: str, query: str, max_num_results: int=10, filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None, rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
+	def search_store( self, store_id: str, query: str, max_num_results: int=10,
+		filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None,
+		rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
 		"""Search store.
 
 		Purpose:
@@ -5451,13 +5447,14 @@ class VectorStores( GPT ):
 			throw_if( 'query', query )
 			if not isinstance( query, str ):
 				raise TypeError( 'query must be a string.' )
-			self.request = { 'query': query, 'max_num_results': self.validate_max_num_results( max_num_results ) }
+			self.request = { 'query': query, 'max_num_results': self.validate_max_num_results(
+				max_num_results ) }
 			if filters is not None:
 				if not isinstance( filters, dict ) or not filters:
 					raise ValueError( 'Expected a nonempty search filter.' )
 				self.request[ 'filters' ] = filters
 			if ranking_options is not None:
-				if not isinstance( ranking_options, dict ) or set( ranking_options ) - { 'ranker', 'score_threshold' }:
+				if not isinstance( ranking_options, dict ):
 					raise ValueError( 'Invalid ranking options.' )
 				if ranking_options.get( 'ranker', 'auto' ) not in self.ranker_options:
 					raise ValueError( 'Unsupported ranker.' )
@@ -5469,8 +5466,7 @@ class VectorStores( GPT ):
 				if not isinstance( rewrite_query, bool ):
 					raise TypeError( 'rewrite_query must be boolean.' )
 				self.request[ 'rewrite_query' ] = rewrite_query
-			self.response = self.client.vector_stores.search(
-				vector_store_id=self.store_id,
+			self.response = self.client.vector_stores.search( vector_store_id=self.store_id,
 				**self.request )
 			
 			self.search_results = self.normalize_search_results( self.response )
@@ -5483,7 +5479,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def answer_with_file_search( self, store_ids: List[ str ], prompt: str, model: str='gpt-5.4-mini', max_num_results: int=10, instructions: str=None ) -> str | None:
+	def answer_with_file_search( self, store_ids: List[ str ], prompt: str, model: str='gpt-5.4-mini',
+		max_num_results: int=10, instructions: str=None ) -> str | None:
 		"""Answer with file search.
 
 		Purpose:
@@ -5541,7 +5538,8 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def survey( self, store_ids: List[ str ], prompt: str=None, model: str='gpt-5.4-mini', max_num_results: int=10, instructions: str=None ) -> str | None:
+	def survey( self, store_ids: List[ str ], prompt: str=None, model: str='gpt-5.4-mini',
+		max_num_results: int=10, instructions: str=None ) -> str | None:
 		"""Survey.
 
 		Purpose:
@@ -5562,14 +5560,10 @@ class VectorStores( GPT ):
 		"""
 		try:
 			throw_if( 'store_ids', store_ids )
-			query = prompt if prompt is not None else 'Summarize the most relevant information available in the selected vector stores.'
-			
-			return self.answer_with_file_search(
-				store_ids=store_ids,
-				prompt=query,
-				model=model,
-				max_num_results=max_num_results,
-				instructions=instructions )
+			summarize = 'Summarize the most relevant information available in the selected stores.'
+			query = prompt if prompt is not None else summarize
+			return self.answer_with_file_search( store_ids=store_ids, prompt=query, model=model,
+				max_num_results=max_num_results, instructions=instructions )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -5588,64 +5582,16 @@ class VectorStores( GPT ):
 		Returns:
 			Member names exposed for inspection.
 		"""
-		return [
-				'api_key',
-				'client',
-				'name',
-				'description',
-				'store_id',
-				'file_id',
-				'batch_id',
-				'model',
-				'response',
-				'vector_store',
-				'vector_stores',
-				'vector_file',
-				'vector_files',
-				'file_batch',
-				'search_results',
-				'output_text',
-				'request',
-				'collections',
-				'max_search_results',
-				'model_options',
-				'ranker_options',
-				'chunking_strategy_options',
-				'validate_store_name',
-				'validate_store_id',
-				'validate_file_id',
-				'validate_batch_id',
-				'validate_file_ids',
-				'validate_max_num_results',
-				'build_expires_after',
-				'build_chunking_strategy',
-				'normalize_vector_store',
-				'normalize_vector_store_file',
-				'normalize_file_batch',
-				'normalize_search_results',
-				'create',
-				'apply_file_options',
-				'apply_store_options',
-				'build_page',
-				'list_stores',
-				'retrieve',
-				'update',
-				'delete',
-				'attach_file',
-				'list',
-				'list_files',
-				'retrieve_file',
-				'update_file',
-				'delete_file',
-				'retrieve_file_content',
-				'create_file_batch',
-				'retrieve_file_batch',
-				'list_file_batch_files',
-				'cancel_file_batch',
-				'search',
-				'search_store',
-				'answer_with_file_search',
-				'survey',
-		]
-		
-		
+		return [ 'api_key', 'client', 'name', 'description', 'store_id', 'file_id', 'batch_id',
+			'model', 'response', 'vector_store', 'vector_stores', 'vector_file', 'vector_files',
+			'file_batch', 'search_results', 'output_text', 'request', 'collections',
+			'max_search_results', 'model_options', 'ranker_options', 'chunking_strategy_options',
+			'validate_store_name', 'validate_store_id', 'validate_file_id', 'validate_batch_id',
+			'validate_file_ids', 'validate_max_num_results', 'build_expires_after',
+			'build_chunking_strategy', 'normalize_vector_store', 'normalize_vector_store_file',
+			'normalize_file_batch', 'normalize_search_results', 'create', 'apply_file_options',
+			'apply_store_options', 'build_page', 'list_stores', 'retrieve', 'update', 'delete',
+			'attach_file', 'list', 'list_files', 'retrieve_file', 'update_file', 'delete_file',
+			'retrieve_file_content', 'create_file_batch', 'retrieve_file_batch',
+			'list_file_batch_files', 'cancel_file_batch', 'search', 'search_store',
+			'answer_with_file_search', 'survey', ]
