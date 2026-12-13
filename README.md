@@ -6,7 +6,7 @@
   <a href="#-key-features">Features</a> ·
   <a href="#-cloud-demos">Demo</a> ·
   <a href="#-application-modes">Modes</a> ·
-  <a href="#-architecture">Architecture</a> ·
+  <a href="#%EF%B8%8F-architecture">Architecture</a> ·
   <a href="#-repository-structure">Structure</a> ·
   <a href="resources/installation.md">Install</a> ·
   <a href="#custom-llm">LLM</a> ·
