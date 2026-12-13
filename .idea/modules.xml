@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/gipity.iml" filepath="$PROJECT_DIR$/.idea/gipity.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/gipity-py.iml" filepath="$PROJECT_DIR$/.idea/gipity-py.iml" />
     </modules>
   </component>
 </project>

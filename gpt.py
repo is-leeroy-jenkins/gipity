@@ -325,24 +325,20 @@ class Chat( GPT ):
 		self.stream_requested = False
 		self.background_requested = False
 		self.effective_context = [ ]
-		self.vector_stores = {
-				'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
-				'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
-				'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
-				'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
-				'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
-				'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
-				'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
-				'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
-				'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
-				'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
-		
-		self.files = {
-				'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
-				'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
-				'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
-				'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn',
-		}
+		self.vector_stores = { 'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
+			'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
+			'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
+			'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
+			'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
+			'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
+			'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
+			'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
+			'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
+			'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
+		self.files = { 'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
+			'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
+			'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
+			'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn', }
 	
 	@property
 	def model_options( self ) -> List[ str ] | None:
@@ -373,8 +369,8 @@ class Chat( GPT ):
 			Available option values exposed by the provider wrapper.
 		"""
 		return [ 'file_search_call.results', 'web_search_call.results',
-		         'web_search_call.action.sources', 'code_interpreter_call.outputs',
-		         'reasoning.encrypted_content', 'message.output_text.logprobs', ]
+			'web_search_call.action.sources', 'code_interpreter_call.outputs',
+			'reasoning.encrypted_content', 'message.output_text.logprobs', ]
 	
 	@property
 	def tool_options( self ) -> List[ str ] | None:
