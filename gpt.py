@@ -44,6 +44,7 @@
 '''
 from __future__ import annotations
 import json
+import time
 import os
 from pathlib import Path
 import tiktoken
@@ -104,18 +105,26 @@ class GPT:
 		text, image, audio, embedding, file, and vector-store wrappers.
 	
 	Attributes:
-		api_key (Optional[str]): Api key retained by the provider wrapper.
+		api_key (Optional[str]): Credential loaded by config from OPENAI_API_KEY.
+		model (Optional[str]): Selected provider model identifier.
+		retired_models (tuple): Legacy identifiers whose published shutdown dates have passed.
+		output_limits (Dict[str, int]): Maximum output tokens by model.
+		reasoning_efforts (Dict[str, tuple]): Supported reasoning levels by model.
+		include (Optional[List[str]]): Extra output fields requested from Responses.
+		request (Dict[str, Any]): Serialized parameters for the pending operation.
+		response (Any): Latest SDK result, retained for status and usage inspection.
+		output_text (Optional[str]): Completed text, when available.
 		client (Optional[OpenAI]): Client retained by the provider wrapper.
 		prompt (Optional[str]): Prompt retained by the provider wrapper.
 		temperature (Optional[float]): Temperature retained by the provider wrapper.
 		top_percent (Optional[float]): Top percent retained by the provider wrapper.
-		frequency_penalty (Optional[float]): Frequency penalty retained by the provider wrapper.
-		presence_penalty (Optional[float]): Presence penalty retained by the provider wrapper.
+		frequency_penalty (Optional[float]): Legacy frequency control excluded from Responses requests.
+		presence_penalty (Optional[float]): Legacy presence control excluded from Responses requests.
 		max_tokens (Optional[int]): Max tokens retained by the provider wrapper.
 		stops (Optional[List[str]]): Stops retained by the provider wrapper.
 		store (Optional[bool]): Store retained by the provider wrapper.
 		stream (Optional[bool]): Stream retained by the provider wrapper.
-		background (Optional[bool]): Background retained by the provider wrapper.
+		background (Optional[bool]): Whether to process Responses requests in the background.
 		number (Optional[int]): Number retained by the provider wrapper.
 		response_format (Optional[Dict[str, str]]): Response format retained by the provider wrapper.
 		context (Optional[List[Dict[str, str]]]): Context retained by the provider wrapper.
@@ -123,6 +132,25 @@ class GPT:
 	"""
 	api_key: Optional[ str ]
 	client: Optional[ OpenAI ]
+	model: Optional[ str ]
+	response: Any
+	request: Dict[ str, Any ]
+	output_text: Optional[ str ]
+	retired_models = ( 'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1-nano' )
+	output_limits: Dict[ str, int ] = {
+		'gpt-6.3-astra': 128000, 'gpt-6.2-sol': 128000, 'gpt-6-luna': 128000,
+		'gpt-5.5': 128000, 'gpt-5.4': 128000, 'gpt-5.4-mini': 128000,
+		'gpt-5.4-nano': 128000, 'gpt-5.1': 128000, 'gpt-4.1': 32768,
+		'gpt-4.1-mini': 32768, 'gpt-4o': 16384, 'gpt-4o-mini': 16384 }
+	reasoning_efforts: Dict[ str, tuple ] = {
+		'gpt-6.3-astra': ( 'low', 'medium', 'high', 'xhigh', 'max' ),
+		'gpt-6.2-sol': ( 'low', 'medium', 'high', 'xhigh', 'max' ),
+		'gpt-6-luna': ( 'none', 'low', 'medium', 'high', 'xhigh', 'max' ),
+		'gpt-5.5': ( 'none', 'low', 'medium', 'high', 'xhigh' ),
+		'gpt-5.4': ( 'none', 'low', 'medium', 'high', 'xhigh' ),
+		'gpt-5.4-mini': ( 'none', 'low', 'medium', 'high', 'xhigh' ),
+		'gpt-5.4-nano': ( 'none', 'low', 'medium', 'high', 'xhigh' ),
+		'gpt-5.1': ( 'none', 'low', 'medium', 'high' ) }
 	prompt: Optional[ str ]
 	temperature: Optional[ float ]
 	top_percent: Optional[ float ]
@@ -138,13 +166,11 @@ class GPT:
 	context: Optional[ List[ Dict[ str, str ] ] ]
 	instructions: Optional[ str ]
 	
-	def __init__( self ):
-		"""Initialize instance.
-		
+	def __init__( self ) -> None:
+		"""Initialize GPT.
+
 		Purpose:
-			Initializes the GPT object with default configuration, runtime state, provider settings,
-			and compatibility fields. This constructor prepares the instance for later method calls
-			without performing external work beyond local attribute assignment.
+			Initialize GPT settings without contacting OpenAI.
 		"""
 		self.api_key = cfg.OPENAI_API_KEY
 		self.model = None
@@ -152,7 +178,6 @@ class GPT:
 		self.number = None
 		self.stops = [ ]
 		self.response_format = { }
-		self.number = None
 		self.temperature = None
 		self.top_percent = None
 		self.frequency_penalty = None
@@ -164,7 +189,143 @@ class GPT:
 		self.background = None
 		self.instructions = None
 		self.context = [ ]
+		self.include = None
+		self.response = None
+		self.request = { }
+		self.output_text = None
 
+	def normalize_max_output_tokens( self, max_tokens: int=0, model: str=None ) -> Optional[ int ]:
+		"""Check the output budget.
+
+		Purpose:
+			Respect the selected model's maximum without reducing a requested budget.
+
+		Args:
+			max_tokens (int): Output tokens. Zero or None selects the provider default.
+			model (str): Model identifier. Defaults to the instance model.
+
+		Returns:
+			Optional[int]: Explicit token budget or None.
+
+		Raises:
+			Error: The budget is invalid for the selected model.
+		"""
+		try:
+			if max_tokens is None:
+				return None
+			selected = self.model if model is None else model
+			if type( max_tokens ) is not int or max_tokens < 0:
+				raise ValueError( 'max_tokens must be a nonnegative integer.' )
+			if max_tokens and ( max_tokens < 16 or max_tokens > self.output_limits.get( selected, max_tokens ) ):
+				raise ValueError( f'Invalid output token limit for {selected}: {max_tokens}' )
+			return max_tokens or None
+		except Exception as e:
+			exception = Error( e )
+			exception.module = 'gpt'
+			exception.cause = type( self ).__name__
+			exception.method = 'normalize_max_output_tokens( self, **args ) -> Optional[int]'
+			Logger( ).write( exception )
+			raise exception
+
+	def apply_response_options( self ) -> None:
+		"""Apply common generation controls.
+
+		Purpose:
+			Include only supported sampling settings for the selected reasoning mode.
+
+		Returns:
+			None: Updates the pending Responses API request.
+
+		Raises:
+			ValueError: A sampling value or execution flag is invalid.
+		"""
+		for name, value in ( ( 'stream', self.stream ), ( 'store', self.store ) ):
+			if value is not None:
+				if not isinstance( value, bool ):
+					raise ValueError( f'{name} must be boolean.' )
+				self.request[ name ] = value
+		if self.instructions is not None and not isinstance( self.instructions, str ):
+			raise TypeError( 'Instructions must be text.' )
+		if self.instructions:
+			self.request[ 'instructions' ] = self.instructions
+		if self.max_tokens:
+			self.request[ 'max_output_tokens' ] = self.max_tokens
+		if self.include:
+			self.request[ 'include' ] = self.include
+		effort = self.request.get( 'reasoning', { } ).get( 'effort' )
+		sampling = self.model in ( 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'gpt-4o-mini' ) or (
+			self.model in ( 'gpt-5.1', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano' )
+			and effort in ( None, 'none' ) )
+		for name, value, upper in ( ( 'temperature', self.temperature, 2 ), ( 'top_p', self.top_percent, 1 ) ):
+			if value is not None:
+				if type( value ) not in ( int, float ) or not 0 <= value <= upper:
+					raise ValueError( f'{name} must be between 0 and {upper}.' )
+				if sampling:
+					self.request[ name ] = value
+
+	def complete_response( self ) -> Response:
+		"""Resolve a text or vision request.
+
+		Purpose:
+			Consume the stream through its terminal event or poll a queued background job.
+			Keep the final SDK response available for usage, sources and conversation state.
+
+		Returns:
+			Response: Completed model output, including non-text items.
+
+		Raises:
+			RuntimeError: The stream ended early or the response failed or was incomplete.
+			TimeoutError: A background request was still pending after ten minutes.
+		"""
+		result = self.client.responses.create( **self.request )
+		if self.stream:
+			with result as events:
+				for event in events:
+					if event.type == 'error':
+						raise RuntimeError( event.message )
+					if event.type in ( 'response.completed', 'response.failed', 'response.incomplete' ):
+						self.response = event.response
+						break
+				else:
+					raise RuntimeError( 'Response stream ended before completion.' )
+		else:
+			self.response = result
+
+		deadline = time.monotonic( ) + 600
+		while self.background and self.response.status in ( 'queued', 'in_progress' ):
+			if time.monotonic( ) >= deadline:
+				raise TimeoutError( f'Response {self.response.id} is still pending.' )
+			time.sleep( 2 )
+			self.response = self.client.responses.retrieve( response_id=self.response.id )
+
+		if self.response.status == 'incomplete':
+			raise RuntimeError( f'Incomplete response: {self.response.incomplete_details}' )
+		if self.response.status != 'completed':
+			raise RuntimeError( f'Response {self.response.status}: {self.response.error}' )
+		return self.response
+
+	def get_output_text( self ) -> Optional[ str ]:
+		"""Read text from the most recent Responses API result.
+
+		Purpose:
+			Keep refusals distinct from successful text and tool-only output.
+
+		Returns:
+			Optional[str]: Generated text, or None when no text was produced.
+
+		Raises:
+			RuntimeError: The model refused the request.
+		"""
+		self.output_text = None
+		if not isinstance( self.response, Response ):
+			return None
+		for item in self.response.output:
+			if item.type == 'message':
+				for block in item.content:
+					if block.type == 'refusal':
+						raise RuntimeError( block.refusal )
+		self.output_text = self.response.output_text or None
+		return self.output_text
 class Chat( GPT ):
 	"""Provide Chat workflow support.
 	
@@ -175,7 +336,7 @@ class Chat( GPT ):
 		mode.
 	
 	Attributes:
-		include (Optional[List[str]]): Include retained by the provider wrapper.
+		include (Optional[List[str]]): Additional response fields requested from the API.
 		tool_choice (Optional[str]): Tool choice retained by the provider wrapper.
 		previous_id (Optional[str]): Previous id retained by the provider wrapper.
 		conversation_id (Optional[str]): Conversation id retained by the provider wrapper.
@@ -198,7 +359,12 @@ class Chat( GPT ):
 		file_ids (Optional[List[str]]): File ids retained by the provider wrapper.
 		response (Optional[Response]): Response retained by the provider wrapper.
 		file (Optional[FileObject]): File retained by the provider wrapper.
-		purpose (Optional[str]): Purpose retained by the provider wrapper.
+		purpose (Optional[str]): Upload purpose for associated files.
+		messages (List[Dict[str, Any]]): Ordered history and current user prompt.
+		effective_context (Optional[List[Dict[str, str]]]): History used outside managed conversations.
+		built_tools (List[Dict[str, Any]]): Request-specific copies of the selected tools.
+		stream_requested (bool): Whether the last call requested streaming.
+		background_requested (bool): Whether the last call requested background processing.
 	"""
 	include: Optional[ List[ str ] ]
 	tool_choice: Optional[ str ]
@@ -225,64 +391,47 @@ class Chat( GPT ):
 	file: Optional[ FileObject ]
 	purpose: Optional[ str ]
 	
-	def __init__( self, model: str='gpt-5-nano', prompt: str=None, temperature: float = None,
-			top_p: float = None, presense: float = None, presence: float = None, store: bool = None,
-			stream: bool = None, stops: List[ str ]=None,
-			response_format: Dict[ str, Any ]=None,
-			number: int=None, instruct: str=None, context: List[ Dict[ str, str ] ]=None,
-			allowed_domains: List[ str ]=None, include: List[ str ]=None,
-			tools: List[ Dict[ str, Any ] ]=None, max_tools: int=None,
-			tool_choice: str=None, file_path: str=None, background: bool = None,
-			is_parallel: bool = None, max_tokens: int=None, frequency: float = None,
-			input: List[ Dict[ str, Any ] ]=None, file_ids: List[ str ]=None,
-			previous_id: str=None, conversation_id: str=None,
-			reasoning: Dict[ str, str ] | str = None, output_text: str=None,
-			max_search_results: int=None, content: str=None,
-			vector_store_ids: List[ str ]=None ):
-		"""Initialize instance.
-		
+	def __init__( self, model: str='gpt-5.4-mini', prompt: str=None, temperature: float = None, top_p: float = None, presense: float = None, presence: float = None, store: bool = None, stream: bool = None, stops: List[ str ]=None, response_format: Dict[ str, Any ]=None, number: int=None, instruct: str=None, context: List[ Dict[ str, str ] ]=None, allowed_domains: List[ str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, max_tools: int=None, tool_choice: str=None, file_path: str=None, background: bool = None, is_parallel: bool = None, max_tokens: int=None, frequency: float = None, input: List[ Dict[ str, Any ] ]=None, file_ids: List[ str ]=None, previous_id: str=None, conversation_id: str=None, reasoning: Dict[ str, str ] | str = None, output_text: str=None, max_search_results: int=None, content: str=None, vector_store_ids: List[ str ]=None ) -> None:
+		"""Initialize Chat.
+
 		Purpose:
-			Initializes the Chat object with default configuration, runtime state, provider
-			settings, and compatibility fields. This constructor prepares the instance for later
-			method calls without performing external work beyond local attribute assignment.
-		
+			Initialize Chat settings without contacting OpenAI.
+
 		Args:
-			model (str): Model value used by the operation.
-			prompt (str): Prompt value used by the operation.
-			temperature (float): Temperature value used by the operation.
-			top_p (float): Top p value used by the operation.
-			presense (float): Presense value used by the operation.
-			presence (float): Presence value used by the operation.
-			store (bool): Store value used by the operation.
-			stream (bool): Stream value used by the operation.
-			stops (List[str]): Stops value used by the operation.
-			response_format (Dict[str, Any]): Response format value used by the operation.
-			number (int): Number value used by the operation.
-			instruct (str): Instruct value used by the operation.
-			context (List[Dict[str, str]]): Context value used by the operation.
-			allowed_domains (List[str]): Allowed domains value used by the operation.
-			include (List[str]): Include value used by the operation.
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-			max_tools (int): Max tools value used by the operation.
-			tool_choice (str): Tool choice value used by the operation.
-			file_path (str): File path value used by the operation.
-			background (bool): Background value used by the operation.
-			is_parallel (bool): Is parallel value used by the operation.
-			max_tokens (int): Max tokens value used by the operation.
-			frequency (float): Frequency value used by the operation.
-			input (List[Dict[str, Any]]): Input value used by the operation.
-			file_ids (List[str]): File ids value used by the operation.
-			previous_id (str): Previous id value used by the operation.
-			conversation_id (str): Conversation id value used by the operation.
-			reasoning (Dict[str, str] | str): Reasoning value used by the operation.
-			output_text (str): Output text value used by the operation.
-			max_search_results (int): Max search results value used by the operation.
-			content (str): Content value used by the operation.
-			vector_store_ids (List[str]): Vector store ids value used by the operation.
+			model (str): OpenAI model identifier. Defaults to 'gpt-5.4-mini'.
+			prompt (str): User request. Defaults to None.
+			temperature (float): Sampling temperature from 0 to 2 when supported. Defaults to None.
+			top_p (float): Nucleus sampling threshold from 0 to 1 when supported. Defaults to None.
+			presense (float): Legacy spelling for the presence control. Defaults to None.
+			presence (float): Compatibility value excluded from Responses requests. Defaults to None.
+			store (bool): Whether the provider stores the response. Defaults to None.
+			stream (bool): Consume server events through the terminal response. Defaults to None.
+			stops (List[str]): Legacy stop sequences retained for compatibility. Defaults to None.
+			response_format (Dict[str, Any]): Initial response format. Defaults to None.
+			number (int): Requested output count. Defaults to None.
+			instruct (str): Developer instructions for the model. Defaults to None.
+			context (List[Dict[str, str]]): Prior messages in chronological order. Defaults to None.
+			allowed_domains (List[str]): Bare web search domains, up to 100. Defaults to None.
+			include (List[str]): Additional response fields. Defaults to None.
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+			max_tools (int): Maximum built-in tool calls. Zero omits the limit. Defaults to None.
+			tool_choice (str): Tool invocation policy. Defaults to None.
+			file_path (str): Associated local file path. Defaults to None.
+			background (bool): Run as a stored background response. Defaults to None.
+			is_parallel (bool): Allow parallel tool calls. Defaults to None.
+			max_tokens (int): Output token budget. Zero selects the provider default. Defaults to None.
+			frequency (float): Compatibility value excluded from Responses requests. Defaults to None.
+			input (List[Dict[str, Any]]): Initial input items. Defaults to None.
+			file_ids (List[str]): Associated uploaded file identifiers. Defaults to None.
+			previous_id (str): Prior response ID, exclusive with conversation_id. Defaults to None.
+			conversation_id (str): Managed conversation ID, exclusive with previous_id. Defaults to None.
+			reasoning (Dict[str, str] | str): Model-specific effort or reasoning configuration. Defaults to None.
+			output_text (str): Previously generated text. Defaults to None.
+			max_search_results (int): File search result count from 1 to 50. Defaults to None.
+			content (str): Initial message content. Defaults to None.
+			vector_store_ids (List[str]): File search vector store identifiers. Defaults to None.
 		"""
 		super( ).__init__( )
-		self.api_key = cfg.OPENAI_API_KEY
-		self.client = None
 		self.model = model
 		self.prompt = prompt
 		self.number = number
@@ -311,34 +460,37 @@ class Chat( GPT ):
 		self.reasoning = reasoning
 		self.parallel_tools = is_parallel
 		self.tool_choice = tool_choice
-		self.response = None
 		self.file = None
 		self.file_url = file_path
 		self.file_path = file_path
 		self.image_url = None
+		self.image_path = None
 		self.content = content
 		self.max_search_results = max_search_results
 		self.purpose = None
-		self.request = { }
 		self.messages = [ ]
 		self.built_tools = [ ]
 		self.stream_requested = False
 		self.background_requested = False
 		self.effective_context = [ ]
-		self.vector_stores = { 'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
-			'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
-			'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
-			'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
-			'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
-			'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
-			'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
-			'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
-			'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
-			'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
-		self.files = { 'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
-			'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
-			'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
-			'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn', }
+		self.vector_stores = {
+				'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
+				'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
+				'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
+				'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
+				'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
+				'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
+				'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
+				'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
+				'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
+				'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
+		
+		self.files = {
+				'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
+				'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
+				'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
+				'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn',
+		}
 	
 	@property
 	def model_options( self ) -> List[ str ] | None:
@@ -352,9 +504,7 @@ class Chat( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [ 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.1', 'gpt-5',
-		         'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4.1-mini',
-		         'gpt-4.1-nano', 'gpt-4o', 'gpt-4o-mini', ]
+		return list( self.output_limits )
 	
 	@property
 	def include_options( self ) -> List[ str ] | None:
@@ -368,9 +518,8 @@ class Chat( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [ 'file_search_call.results', 'web_search_call.results',
-			'web_search_call.action.sources', 'code_interpreter_call.outputs',
-			'reasoning.encrypted_content', 'message.output_text.logprobs', ]
+		return [ 'file_search_call.results', 'web_search_call.results', 'web_search_call.action.sources',
+			'reasoning.encrypted_content', 'message.output_text.logprobs' ]
 	
 	@property
 	def tool_options( self ) -> List[ str ] | None:
@@ -440,7 +589,7 @@ class Chat( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [ 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', ]
+		return [ 'none', 'low', 'medium', 'high', 'xhigh', 'max' ]
 	
 	@property
 	def modality_options( self ) -> List[ str ] | None:
@@ -456,561 +605,398 @@ class Chat( GPT ):
 		"""
 		return [ 'text', ]
 	
-	def supports_reasoning_model( self, model: str=None ) -> bool:
+	def supports_reasoning_model( self, model: str ) -> bool:
 		"""Supports reasoning model.
-		
+
 		Purpose:
-			Executes the supports reasoning model operation for the Chat wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Check whether the selected model accepts reasoning controls.
+
 		Args:
-			model (str): Model value used by the operation.
-		
+			model (str): OpenAI model identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			bool: True for a listed reasoning model.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			model_value = model if isinstance( model, str ) else self.model
-			if not isinstance( model_value, str ) or not model_value.strip( ):
-				return False
-			
-			name = model_value.strip( ).lower( )
-			return name.startswith( 'gpt-5' ) or name.startswith( 'o' )
+			throw_if( 'model', model )
+			if not isinstance( model, str ):
+				raise TypeError( 'model must be a string.' )
+			return model in self.reasoning_efforts
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'supports_reasoning_model( self, model )'
+			exception.method = 'supports_reasoning_model( self, **args ) -> bool'
 			Logger( ).write( exception )
 			raise exception
 	
-	def normalize_reasoning_effort( self, reasoning: str | Dict[ str, str ]=None,
-			model: str=None ) -> str | None:
+	def normalize_reasoning_effort( self, reasoning: str | Dict[ str, str ]=None, model: str=None ) -> str | None:
 		"""Normalize reasoning effort.
-		
+
 		Purpose:
-			Normalizes the reasoning effort value used for the Chat workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Validate the requested effort without changing its value.
+
 		Args:
-			reasoning (str | Dict[str, str]): Reasoning value used by the operation.
-			model (str): Model value used by the operation.
-		
+			reasoning (str | Dict[str, str]): Model-specific effort or reasoning configuration. Defaults to None.
+			model (str): OpenAI model identifier. Defaults to None.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			Optional[str]: Explicit effort, including none, or None if omitted.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if reasoning is None:
+			if reasoning is None or reasoning == '':
 				return None
-			
-			if not self.supports_reasoning_model( model ):
+			effort = reasoning.get( 'effort' ) if isinstance( reasoning, dict ) else reasoning
+			if isinstance( reasoning, dict ) and 'effort' not in reasoning:
 				return None
-			
-			if isinstance( reasoning, dict ):
-				value = reasoning.get( 'effort' )
-			else:
-				value = reasoning
-			
-			if not isinstance( value, str ) or not value.strip( ):
-				return None
-			
-			effort = value.strip( ).lower( )
-			if effort == 'none':
-				return None
-			
-			if effort not in self.reasoning_options:
-				return None
-			
-			model_value = model if isinstance( model, str ) else self.model
-			model_name = str( model_value or '' ).strip( ).lower( )
-			if model_name.startswith( 'gpt-5.1' ) and effort in [ 'minimal', 'xhigh' ]:
-				return None
-			
-			if model_name.startswith( 'gpt-5-pro' ):
-				return 'high'
-			
-			if effort == 'xhigh' and not (
-					model_name.startswith( 'gpt-5.4' ) or model_name.startswith( 'gpt-5.5' )):
-				return 'high'
-			
+			selected = self.model if model is None else model
+			if not isinstance( effort, str ) or effort not in self.reasoning_efforts.get( selected, ( ) ):
+				raise ValueError( f'Unsupported reasoning effort for {selected}: {effort}' )
 			return effort
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'normalize_reasoning_effort( self, reasoning, model )'
+			exception.method = 'normalize_reasoning_effort( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_reasoning( self, reasoning: str | Dict[ str, str ]=None,
-			model: str=None ) -> Dict[ str, str ] | None:
+	def build_reasoning( self, reasoning: str | Dict[ str, str ]=None, model: str=None ) -> Dict[ str, str ] | None:
 		"""Build reasoning.
-		
+
 		Purpose:
-			Builds the reasoning payload used for the Chat workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Preserve reasoning options while validating the selected effort.
+
 		Args:
-			reasoning (str | Dict[str, str]): Reasoning value used by the operation.
-			model (str): Model value used by the operation.
-		
+			reasoning (str | Dict[str, str]): Model-specific effort or reasoning configuration. Defaults to None.
+			model (str): OpenAI model identifier. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Optional[Dict[str, str]]: Reasoning configuration when supplied.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			effort = self.normalize_reasoning_effort( reasoning=reasoning, model=model )
+			if isinstance( reasoning, dict ) and reasoning:
+				selected = self.model if model is None else model
+				if selected not in self.reasoning_efforts:
+					raise ValueError( f'{selected} does not support reasoning.' )
+				return reasoning.copy( )
 			return { 'effort': effort } if effort else None
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_reasoning( self, reasoning, model )'
-			Logger( ).write( exception )
-			raise exception
-	
-	def normalize_max_output_tokens( self, max_tokens: int=None,
-			model: str=None ) -> int | None:
-		"""Normalize max output tokens.
-		
-		Purpose:
-			Normalizes the max output tokens value used for the Chat workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
-		Args:
-			max_tokens (int): Max tokens value used by the operation.
-			model (str): Model value used by the operation.
-		
-		Returns:
-			Normalized application-facing value or structure.
-		
-		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
-		"""
-		try:
-			if max_tokens is None:
-				return None
-			
-			try:
-				value = int( max_tokens )
-			except Exception as e:
-				exception = Error( e )
-				exception.module = 'gpt'
-				exception.cause = 'Chat'
-				exception.method = 'normalize_max_output_tokens( ... )'
-				Logger( ).write( exception )
-				return None
-			
-			if value <= 0:
-				return None
-			
-			model_value = model if isinstance( model, str ) else self.model
-			model_name = str( model_value or '' ).strip( ).lower( )
-			limit = 16384
-			
-			if model_name.startswith( 'gpt-5' ):
-				limit = 32768
-			elif model_name.startswith( 'gpt-4.1' ):
-				limit = 32768
-			elif model_name.startswith( 'o' ):
-				limit = 32768
-			
-			return min( value, limit )
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'gpt'
-			exception.cause = 'Chat'
-			exception.method = 'normalize_max_output_tokens( self, max_tokens, model )'
+			exception.method = 'build_reasoning( self, **args ) -> Dict[str, str] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_domains( self, allowed_domains: List[ str ]=None ) -> List[ str ]:
 		"""Normalize domains.
-		
+
 		Purpose:
-			Normalizes the domains value used for the Chat workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Validate web search domain filters without rewriting user input.
+
 		Args:
-			allowed_domains (List[str]): Allowed domains value used by the operation.
-		
+			allowed_domains (List[str]): Bare web search domains, up to 100. Defaults to None.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			List[str]: Domain names in caller order.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			if allowed_domains is None:
 				return [ ]
-			
-			domains: List[ str ]=[ ]
+			if not isinstance( allowed_domains, list ) or len( allowed_domains ) > 100:
+				raise ValueError( 'Provide at most 100 allowed domains.' )
 			for domain in allowed_domains:
-				if not isinstance( domain, str ) or not domain.strip( ):
-					continue
-				
-				value = domain.strip( ).lower( )
-				value = value.replace( 'https://', '' ).replace( 'http://', '' )
-				value = value.split( '/' )[ 0 ].strip( )
-				
-				if value and value not in domains:
-					domains.append( value )
-			
-			return domains
+				if not isinstance( domain, str ) or not domain or any( c.isspace( ) or c in '/:?#' for c in domain ):
+					raise ValueError( 'Use bare domain names without schemes or paths.' )
+			return allowed_domains
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'normalize_domains( self, allowed_domains )'
+			exception.method = 'normalize_domains( self, **args ) -> List[str]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_input( self, prompt: str, context: List[ Dict[ str, str ] ]=None,
-			input_data: List[ Dict[ str, Any ] ]=None ) -> List[ Dict[ str, Any ] ]:
+	def build_input( self, prompt: str, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None ) -> List[ Dict[ str, Any ] ]:
 		"""Build input.
-		
+
 		Purpose:
-			Builds the input payload used for the Chat workflow. The method validates caller input,
-			applies compatibility defaults, and returns a provider-ready structure without executing
-			the provider request.
-		
+			Append the current prompt to explicit input items or message history.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			context (List[Dict[str, str]]): Context value used by the operation.
-			input_data (List[Dict[str, Any]]): Input data value used by the operation.
-		
+			prompt (str): User request.
+			context (List[Dict[str, str]]): Prior messages in chronological order. Defaults to None.
+			input_data (List[Dict[str, Any]]): Explicit input items preceding the prompt. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			List[Dict[str, Any]]: Ordered Responses input.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'prompt', prompt )
+			if not isinstance( prompt, str ):
+				raise TypeError( 'prompt must be a string.' )
 			self.messages = [ ]
-			
-			if input_data is not None and len( input_data ) > 0:
+			if input_data:
+				if not isinstance( input_data, list ) or not all( isinstance( item, dict ) for item in input_data ):
+					raise TypeError( 'input_data must contain Responses API items.' )
 				self.messages.extend( input_data )
-			elif context is not None and len( context ) > 0:
+			elif context:
 				for item in context:
-					if not isinstance( item, dict ):
-						continue
-					
-					role = str( item.get( 'role', '' ) or '' ).strip( )
-					content = item.get( 'content', '' )
-					
-					if role not in [ 'user', 'assistant', 'system', 'developer' ]:
-						continue
-					
+					if not isinstance( item, dict ) or item.get( 'role' ) not in ( 'user', 'assistant', 'system', 'developer' ):
+						raise ValueError( 'Invalid context message role.' )
+					content = item.get( 'content' )
 					if not isinstance( content, str ) or not content.strip( ):
-						continue
-					
-					self.messages.append(
-						{
-								'role': role,
-								'content': [
-										{
-												'type': 'input_text',
-												'text': content.strip( ),
-										}, ],
-						} )
-			
-			self.messages.append(
-				{
-						'role': 'user',
-						'content': [
-								{
-										'type': 'input_text',
-										'text': prompt,
-								}, ],
-				} )
-			
+						raise ValueError( 'Context messages require text.' )
+					self.messages.append( { 'role': item[ 'role' ], 'content': content } )
+			self.messages.append( { 'role': 'user', 'content': [ { 'type': 'input_text', 'text': prompt } ] } )
 			return self.messages
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_input( self, prompt, context, input_data )'
+			exception.method = 'build_input( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_tools( self, tools: List[ Dict[ str, Any ] ]=None,
-			allowed_domains: List[ str ]=None,
-			vector_store_ids: List[ str ]=None ) -> List[ Dict[ str, Any ] ] | None:
+	def build_tools( self, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, vector_store_ids: List[ str ]=None ) -> List[ Dict[ str, Any ] ] | None:
 		"""Build tools.
-		
+
 		Purpose:
-			Builds the tools payload used for the Chat workflow. The method validates caller input,
-			applies compatibility defaults, and returns a provider-ready structure without executing
-			the provider request.
-		
+			Combine search settings with tool definitions without mutating caller data.
+
 		Args:
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-			allowed_domains (List[str]): Allowed domains value used by the operation.
-			vector_store_ids (List[str]): Vector store ids value used by the operation.
-		
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+			allowed_domains (List[str]): Bare web search domains, up to 100. Defaults to None.
+			vector_store_ids (List[str]): File search vector store identifiers. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Optional[List[Dict[str, Any]]]: Tool definitions for this request.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			self.allowed_domains = self.normalize_domains( allowed_domains )
 			self.vector_store_ids = vector_store_ids if vector_store_ids is not None else [ ]
-			if tools is None or len( tools ) == 0:
-				return None
-			
 			self.built_tools = [ ]
+			if tools is None:
+				return None
+			if not isinstance( tools, list ):
+				raise TypeError( 'tools must be a list.' )
 			for tool in tools:
-				if not isinstance( tool, dict ):
-					continue
-				
-				tool_type = str( tool.get( 'type', '' ) or '' ).strip( )
-				if not tool_type:
-					continue
-				
-				if tool_type in [ 'web_search', 'web_search_preview',
-				                  'web_search_preview_2025_03_11' ]:
-					built_tool: Dict[ str, Any ]={ 'type': 'web_search' }
-					if len( self.allowed_domains ) > 0:
-						built_tool[ 'filters' ]={ 'allowed_domains': self.allowed_domains }
-					
-					self.built_tools.append( built_tool )
-					continue
-				
-				if tool_type == 'file_search':
-					if len( self.vector_store_ids ) == 0:
-						continue
-					
-					self.built_tools.append( {
-							'type': 'file_search',
-							'vector_store_ids': self.vector_store_ids,
-					} )
-					continue
-			return self.built_tools if len( self.built_tools ) > 0 else None
+				if not isinstance( tool, dict ) or not isinstance( tool.get( 'type' ), str ) or not tool[ 'type' ].strip( ):
+					raise ValueError( 'Each tool requires a type.' )
+				built_tool = tool.copy( )
+				if tool[ 'type' ] in ( 'web_search_preview', 'web_search_preview_2025_03_11' ) and self.allowed_domains:
+					raise ValueError( 'Domain filters require web_search.' )
+				if tool[ 'type' ] == 'web_search' and 'filters' in tool:
+					if not isinstance( tool[ 'filters' ], dict ):
+						raise TypeError( 'Web search filters must be a dictionary.' )
+					if 'allowed_domains' in tool[ 'filters' ] and not self.allowed_domains:
+						self.normalize_domains( tool[ 'filters' ][ 'allowed_domains' ] )
+				if tool[ 'type' ] == 'web_search' and self.allowed_domains:
+					filters = tool.get( 'filters', { } ).copy( )
+					if 'blocked_domains' in filters or filters.get( 'allowed_domains', self.allowed_domains ) != self.allowed_domains:
+						raise ValueError( 'Conflicting web search domain filters.' )
+					filters[ 'allowed_domains' ] = self.allowed_domains
+					built_tool[ 'filters' ] = filters
+				if tool[ 'type' ] == 'file_search':
+					ids = tool.get( 'vector_store_ids', self.vector_store_ids )
+					if not isinstance( ids, list ) or not ids or any( not isinstance( value, str ) or not value.strip( ) or value != value.strip( ) for value in ids ):
+						raise ValueError( 'File search requires valid vector store IDs.' )
+					built_tool[ 'vector_store_ids' ] = ids
+					limit = tool.get( 'max_num_results', self.max_search_results )
+					if limit is not None:
+						if type( limit ) is not int or not 1 <= limit <= 50:
+							raise ValueError( 'max_num_results must be between 1 and 50.' )
+						built_tool[ 'max_num_results' ] = limit
+				self.built_tools.append( built_tool )
+			return self.built_tools or None
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_tools( self, tools, allowed_domains, vector_store_ids )'
+			exception.method = 'build_tools( self, **args ) -> List[Dict[str, Any]] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_tool_choice( self, tool_choice: str=None,
-			tools: List[ Dict[ str, Any ] ]=None ) -> str | None:
+	def build_tool_choice( self, tool_choice: str=None, tools: List[ Dict[ str, Any ] ]=None ) -> str | None:
 		"""Build tool choice.
-		
+
 		Purpose:
-			Builds the tool choice payload used for the Chat workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Check the invocation policy against the available tools.
+
 		Args:
-			tool_choice (str): Tool choice value used by the operation.
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-		
+			tool_choice (str): Tool invocation policy. Defaults to None.
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Optional[str]: Tool policy or None.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if not isinstance( tool_choice, str ) or not tool_choice.strip( ):
+			if tool_choice is None:
 				return None
-			
-			choice = tool_choice.strip( )
-			if choice not in self.choice_options:
-				return None
-			
-			if choice == 'none':
-				return 'none'
-			
-			if tools is None or len( tools ) == 0:
-				return None
-			
-			return choice
+			if tool_choice not in self.choice_options or ( tool_choice == 'required' and not tools ):
+				raise ValueError( 'Invalid tool choice for the configured tools.' )
+			return tool_choice
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_tool_choice( self, tool_choice, tools )'
+			exception.method = 'build_tool_choice( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_include( self, include: List[ str ]=None,
-			tools: List[ Dict[ str, Any ] ]=None ) -> List[ str ] | None:
+	def build_include( self, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None ) -> List[ str ] | None:
 		"""Build include.
-		
+
 		Purpose:
-			Builds the include payload used for the Chat workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Check that requested result fields correspond to configured search tools.
+
 		Args:
-			include (List[str]): Include value used by the operation.
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-		
+			include (List[str]): Additional response fields. Defaults to None.
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Optional[List[str]]: Selected response fields or None.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if include is None or len( include ) == 0:
+			if include is None:
 				return None
-			
-			tool_types = [ ]
-			if isinstance( tools, list ):
-				for tool in tools:
-					if isinstance( tool, dict ) and tool.get( 'type' ):
-						tool_types.append( str( tool.get( 'type' ) ) )
-			
-			allowed = [ ]
-			for value in include:
-				if not isinstance( value, str ) or not value.strip( ):
-					continue
-				
-				name = value.strip( )
-				if name == 'reasoning.encrypted_content' and self.reasoning is not None:
-					allowed.append( name )
-					continue
-				
-				if name == 'message.output_text.logprobs':
-					allowed.append( name )
-					continue
-				
-				if name.startswith( 'web_search_call.' ) and 'web_search' in tool_types:
-					allowed.append( name )
-					continue
-				
-				if name == 'file_search_call.results' and 'file_search' in tool_types:
-					allowed.append( name )
-					continue
-			
-			return allowed if len( allowed ) > 0 else None
+			if not isinstance( include, list ):
+				raise TypeError( 'include must be a list.' )
+			types = [ tool[ 'type' ] for tool in tools or [ ] ]
+			required = { 'web_search_call.results': 'web_search', 'file_search_call.results': 'file_search', 'web_search_call.action.sources': 'web_search' }
+			for name in include:
+				if name not in self.include_options or ( name in required and required[ name ] not in types ):
+					raise ValueError( f'Unsupported include value for the selected tools: {name}' )
+			return include or None
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_include( self, include, tools )'
+			exception.method = 'build_include( self, **args ) -> List[str] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def build_text_format( self, format: Dict[ str, Any ] | str = None ) -> Dict[ str, Any ] | None:
 		"""Build text format.
-		
+
 		Purpose:
-			Builds the text format payload used for the Chat workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Build the Responses text configuration and preserve supplied schema settings.
+
 		Args:
-			format (Dict[str, Any] | str): Format value used by the operation.
-		
+			format (Dict[str, Any] | str): Output format name or structured text specification. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Optional[Dict[str, Any]]: Text configuration or None.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			if format is None:
 				return None
-			
-			if isinstance( format, dict ) and len( format ) > 0:
-				if 'format' in format and isinstance( format.get( 'format' ), dict ):
-					return format
-				
-				if 'type' in format:
-					return { 'format': format }
-				
-				return None
-			
-			if isinstance( format, str ) and format.strip( ):
-				value = format.strip( )
-				if value == 'text':
-					return { 'format': { 'type': 'text' } }
-				
-				if value == 'json_object':
-					return { 'format': { 'type': 'json_object' } }
-			
-			return None
+			if isinstance( format, str ):
+				format = { 'type': format }
+			if not isinstance( format, dict ):
+				raise TypeError( 'Expected a text format name or dictionary.' )
+			spec = format.get( 'format', format )
+			if not isinstance( spec, dict ) or spec.get( 'type' ) not in self.format_options:
+				raise ValueError( 'Unsupported response format.' )
+			if spec[ 'type' ] == 'json_schema' and ( not spec.get( 'name' ) or not isinstance( spec.get( 'schema' ), dict ) ):
+				raise ValueError( 'Structured output requires a name and JSON schema.' )
+			return format if 'format' in format else { 'format': spec }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_text_format( self, format )'
+			exception.method = 'build_text_format( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_request( self, prompt: str, model: str, temperature: float = None,
-			format: Dict[ str, Any ]=None, top_p: float = None, frequency: float = None,
-			max_tools: int=None, presence: float = None, max_tokens: int=None,
-			store: bool = None, stream: bool = None, instruct: str=None,
-			background: bool = False, reasoning: str=None, include: List[ str ]=None,
-			tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None,
-			previous_id: str=None, tool_choice: str=None, is_parallel: bool = None,
-			context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None,
-			vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> Dict[ str, Any ]:
+	def build_request( self, prompt: str, model: str, temperature: float = None, format: Dict[ str, Any ] | str=None, top_p: float = None, frequency: float = None, max_tools: int=None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, background: bool = False, reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, previous_id: str=None, tool_choice: str=None, is_parallel: bool = None, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None, vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> Dict[ str, Any ]:
 		"""Build request.
-		
+
 		Purpose:
-			Builds the request payload used for the Chat workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Assemble a Responses API payload without submitting it.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			temperature (float): Temperature value used by the operation.
-			format (Dict[str, Any]): Format value used by the operation.
-			top_p (float): Top p value used by the operation.
-			frequency (float): Frequency value used by the operation.
-			max_tools (int): Max tools value used by the operation.
-			presence (float): Presence value used by the operation.
-			max_tokens (int): Max tokens value used by the operation.
-			store (bool): Store value used by the operation.
-			stream (bool): Stream value used by the operation.
-			instruct (str): Instruct value used by the operation.
-			background (bool): Background value used by the operation.
-			reasoning (str): Reasoning value used by the operation.
-			include (List[str]): Include value used by the operation.
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-			allowed_domains (List[str]): Allowed domains value used by the operation.
-			previous_id (str): Previous id value used by the operation.
-			tool_choice (str): Tool choice value used by the operation.
-			is_parallel (bool): Is parallel value used by the operation.
-			context (List[Dict[str, str]]): Context value used by the operation.
-			input_data (List[Dict[str, Any]]): Input data value used by the operation.
-			vector_store_ids (List[str]): Vector store ids value used by the operation.
-			conversation_id (str): Conversation id value used by the operation.
-		
+			prompt (str): User request.
+			model (str): OpenAI model identifier.
+			temperature (float): Sampling temperature from 0 to 2 when supported. Defaults to None.
+			format (Dict[str, Any] | str): Output format name or structured text specification. Defaults to None.
+			top_p (float): Nucleus sampling threshold from 0 to 1 when supported. Defaults to None.
+			frequency (float): Compatibility value excluded from Responses requests. Defaults to None.
+			max_tools (int): Maximum built-in tool calls. Zero omits the limit. Defaults to None.
+			presence (float): Compatibility value excluded from Responses requests. Defaults to None.
+			max_tokens (int): Output token budget. Zero selects the provider default. Defaults to None.
+			store (bool): Whether the provider stores the response. Defaults to None.
+			stream (bool): Consume server events through the terminal response. Defaults to None.
+			instruct (str): Developer instructions for the model. Defaults to None.
+			background (bool): Run as a stored background response. Defaults to False.
+			reasoning (str | Dict[str, str]): Model-specific effort or reasoning configuration. Defaults to None.
+			include (List[str]): Additional response fields. Defaults to None.
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+			allowed_domains (List[str]): Bare web search domains, up to 100. Defaults to None.
+			previous_id (str): Prior response ID, exclusive with conversation_id. Defaults to None.
+			tool_choice (str): Tool invocation policy. Defaults to None.
+			is_parallel (bool): Allow parallel tool calls. Defaults to None.
+			context (List[Dict[str, str]]): Prior messages in chronological order. Defaults to None.
+			input_data (List[Dict[str, Any]]): Explicit input items preceding the prompt. Defaults to None.
+			vector_store_ids (List[str]): File search vector store identifiers. Defaults to None.
+			conversation_id (str): Managed conversation ID, exclusive with previous_id. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Dict[str, Any]: Validated request fields.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'prompt', prompt )
 			throw_if( 'model', model )
-			self.model = model.strip( ) if isinstance( model, str ) else model
+			if not isinstance( model, str ) or model != model.strip( ):
+				raise ValueError( 'Expected a model identifier without surrounding whitespace.' )
+			if previous_id is not None and conversation_id is not None:
+				raise ValueError( 'Specify either previous_id or conversation_id.' )
+			for identifier in ( previous_id, conversation_id ):
+				if identifier is not None and ( not isinstance( identifier, str ) or not identifier or identifier != identifier.strip( ) ):
+					raise ValueError( 'Invalid conversation or response identifier.' )
+			if background is not None and not isinstance( background, bool ):
+				raise TypeError( 'background must be boolean.' )
+			if background and store is False:
+				raise ValueError( 'Background responses require storage.' )
+			if is_parallel is not None and not isinstance( is_parallel, bool ):
+				raise TypeError( 'is_parallel must be boolean.' )
+			if max_tools is not None and ( type( max_tools ) is not int or max_tools < 0 ):
+				raise ValueError( 'max_tools must be a nonnegative integer.' )
+			if model in self.retired_models:
+				raise ValueError( f'Select a current replacement for {model}.' )
+			self.model = model
 			self.prompt = prompt
 			self.temperature = temperature
 			self.top_percent = top_p
@@ -1024,150 +1010,69 @@ class Chat( GPT ):
 			self.instructions = instruct
 			self.response_format = self.build_text_format( format )
 			self.max_tools = max_tools
-			self.vector_store_ids = vector_store_ids if vector_store_ids is not None else [ ]
-			self.previous_id = previous_id if isinstance( previous_id, str ) else None
-			self.conversation_id = conversation_id if isinstance( conversation_id, str ) else None
+			self.previous_id = previous_id
+			self.conversation_id = conversation_id
 			self.parallel_tools = is_parallel
 			self.reasoning = self.build_reasoning( reasoning=reasoning, model=self.model )
 			self.tools = self.build_tools( tools=tools, allowed_domains=allowed_domains,
-				vector_store_ids=self.vector_store_ids )
+				vector_store_ids=vector_store_ids )
 			self.tool_choice = self.build_tool_choice( tool_choice=tool_choice, tools=self.tools )
 			self.include = self.build_include( include=include, tools=self.tools )
-			self.effective_context = [ ]
-			if not (self.conversation_id and self.conversation_id.strip( )):
-				self.effective_context = context
-			
+			self.effective_context = [ ] if self.conversation_id else context
 			self.input = self.build_input( prompt=prompt, context=self.effective_context,
 				input_data=input_data )
-			self.request = {
-					'model': self.model,
-					'input': self.input,
-			}
-			
-			if self.instructions:
-				self.request[ 'instructions' ]=self.instructions
-			
-			if self.reasoning is not None:
-				self.request[ 'reasoning' ]=self.reasoning
-			
-			if isinstance( self.max_tokens, int ) and self.max_tokens > 0:
-				self.request[ 'max_output_tokens' ]=self.max_tokens
-			
-			if self.temperature is not None and not self.model.startswith( 'gpt-5' ):
-				self.request[ 'temperature' ]=self.temperature
-			
-			if self.top_percent is not None and not self.model.startswith( 'gpt-5' ):
-				self.request[ 'top_p' ]=self.top_percent
-			
-			if self.frequency_penalty is not None and not self.model.startswith( 'gpt-5' ):
-				self.request[ 'frequency_penalty' ]=self.frequency_penalty
-			
-			if self.presence_penalty is not None and not self.model.startswith( 'gpt-5' ):
-				self.request[ 'presence_penalty' ]=self.presence_penalty
-			
-			if self.store is not None:
-				self.request[ 'store' ]=self.store
-			
-			if self.include is not None and len( self.include ) > 0:
-				self.request[ 'include' ]=self.include
-			
-			if self.tools is not None and len( self.tools ) > 0:
-				self.request[ 'tools' ]=self.tools
-			
+			self.request = { 'model': self.model, 'input': self.input }
+
+			if self.reasoning:
+				self.request[ 'reasoning' ] = self.reasoning
+			self.apply_response_options( )
+			if self.background is not None:
+				self.request[ 'background' ] = self.background
+			if self.tools:
+				self.request[ 'tools' ] = self.tools
+
 			if self.tool_choice:
-				self.request[ 'tool_choice' ]=self.tool_choice
-			
+				self.request[ 'tool_choice' ] = self.tool_choice
+
 			if self.parallel_tools is not None and self.tools is not None:
-				self.request[ 'parallel_tool_calls' ]=self.parallel_tools
-			
-			if self.previous_id and self.previous_id.strip( ):
-				self.request[ 'previous_response_id' ]=self.previous_id.strip( )
-			
-			if self.conversation_id and self.conversation_id.strip( ):
-				self.request[ 'conversation' ]=self.conversation_id.strip( )
-			
-			if isinstance( self.max_tools, int ) and self.max_tools > 0 and self.tools is not None:
-				self.request[ 'max_tool_calls' ]=self.max_tools
-			
-			if self.response_format is not None and len( self.response_format ) > 0:
-				self.request[ 'text' ]=self.response_format
-			
+				self.request[ 'parallel_tool_calls' ] = self.parallel_tools
+
+			if self.previous_id:
+				self.request[ 'previous_response_id' ] = self.previous_id
+			if self.conversation_id:
+				self.request[ 'conversation' ] = self.conversation_id
+			if self.max_tools and self.tools:
+				self.request[ 'max_tool_calls' ] = self.max_tools
+
+			if self.response_format:
+				self.request[ 'text' ] = self.response_format
+
 			return self.request
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'build_request( self, **kwargs )'
-			Logger( ).write( exception )
-			raise exception
-	
-	def get_output_text( self ) -> str | None:
-		"""Get output text.
-		
-		Purpose:
-			Returns the output text value for the active Chat request. The method inspects current
-			runtime state and provides a safe application-facing result.
-		
-		Returns:
-			Requested value derived from the current runtime state.
-		
-		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
-		"""
-		try:
-			if self.response is None:
-				return None
-			
-			self.output_text = getattr( self.response, 'output_text', None )
-			if self.output_text:
-				return self.output_text
-			
-			if hasattr( self.response, 'output' ) and self.response.output:
-				text_parts = [ ]
-				for item in self.response.output:
-					if getattr( item, 'type', None ) != 'message':
-						continue
-					
-					if not hasattr( item, 'content' ) or item.content is None:
-						continue
-					
-					for block in item.content:
-						if getattr( block, 'type', None ) == 'output_text':
-							text = getattr( block, 'text', None )
-							if text:
-								text_parts.append( text )
-				
-				if len( text_parts ) > 0:
-					self.output_text = ''.join( text_parts ).strip( )
-					return self.output_text
-			
-			return None
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'gpt'
-			exception.cause = 'Chat'
-			exception.method = 'get_output_text( self ) -> str | None'
+			exception.method = 'build_request( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def get_usage( self ) -> Any:
 		"""Get usage.
-		
+
 		Purpose:
-			Returns the usage value for the active Chat request. The method inspects current runtime
-			state and provides a safe application-facing result.
-		
+			Read token accounting from the most recent response.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			Any: SDK usage data or None before a response is available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			if self.response is None:
 				return None
 			
-			return getattr( self.response, 'usage', None )
+			return self.response.usage
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -1176,79 +1081,69 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def generate_text( self, prompt: str, model: str, temperature: float = None,
-			format: Dict[ str, Any ]=None, top_p: float = None, frequency: float = None,
-			max_tools: int=None, presence: float = None, max_tokens: int=None,
-			store: bool = None, stream: bool = None, instruct: str=None, background: bool = False,
-			reasoning: str=None, include: List[ str ]=None,
-			tools: List[ Dict[ str, Any ] ]=None,
-			allowed_domains: List[ str ]=None, previous_id: str=None, tool_choice: str=None,
-			is_parallel: bool = None, context: List[ Dict[ str, str ] ]=None,
-			input_data: List[ Dict[ str, Any ] ]=None, vector_store_ids: List[ str ]=None,
-			conversation_id: str=None ) -> str | None:
+	def generate_text( self, prompt: str, model: str, temperature: float = None, format: Dict[ str, Any ] | str=None, top_p: float = None, frequency: float = None, max_tools: int=None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, background: bool = False, reasoning: str | Dict[ str, str ]=None, include: List[ str ]=None, tools: List[ Dict[ str, Any ] ]=None, allowed_domains: List[ str ]=None, previous_id: str=None, tool_choice: str=None, is_parallel: bool = None, context: List[ Dict[ str, str ] ]=None, input_data: List[ Dict[ str, Any ] ]=None, vector_store_ids: List[ str ]=None, conversation_id: str=None ) -> str | None:
 		"""Generate text.
-		
+
 		Purpose:
-			Generates provider output for the Chat workflow using validated model settings and
-			request inputs. The method coordinates request construction, provider execution,
-			response capture, and logged exception handling.
-		
+			Submit a request and resolve streaming or background output before returning.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			temperature (float): Temperature value used by the operation.
-			format (Dict[str, Any]): Format value used by the operation.
-			top_p (float): Top p value used by the operation.
-			frequency (float): Frequency value used by the operation.
-			max_tools (int): Max tools value used by the operation.
-			presence (float): Presence value used by the operation.
-			max_tokens (int): Max tokens value used by the operation.
-			store (bool): Store value used by the operation.
-			stream (bool): Stream value used by the operation.
-			instruct (str): Instruct value used by the operation.
-			background (bool): Background value used by the operation.
-			reasoning (str): Reasoning value used by the operation.
-			include (List[str]): Include value used by the operation.
-			tools (List[Dict[str, Any]]): Tools value used by the operation.
-			allowed_domains (List[str]): Allowed domains value used by the operation.
-			previous_id (str): Previous id value used by the operation.
-			tool_choice (str): Tool choice value used by the operation.
-			is_parallel (bool): Is parallel value used by the operation.
-			context (List[Dict[str, str]]): Context value used by the operation.
-			input_data (List[Dict[str, Any]]): Input data value used by the operation.
-			vector_store_ids (List[str]): Vector store ids value used by the operation.
-			conversation_id (str): Conversation id value used by the operation.
-		
+			prompt (str): User request.
+			model (str): OpenAI model identifier.
+			temperature (float): Sampling temperature from 0 to 2 when supported. Defaults to None.
+			format (Dict[str, Any] | str): Output format name or structured text specification. Defaults to None.
+			top_p (float): Nucleus sampling threshold from 0 to 1 when supported. Defaults to None.
+			frequency (float): Compatibility value excluded from Responses requests. Defaults to None.
+			max_tools (int): Maximum built-in tool calls. Zero omits the limit. Defaults to None.
+			presence (float): Compatibility value excluded from Responses requests. Defaults to None.
+			max_tokens (int): Output token budget. Zero selects the provider default. Defaults to None.
+			store (bool): Whether the provider stores the response. Defaults to None.
+			stream (bool): Consume server events through the terminal response. Defaults to None.
+			instruct (str): Developer instructions for the model. Defaults to None.
+			background (bool): Run as a stored background response. Defaults to False.
+			reasoning (str | Dict[str, str]): Model-specific effort or reasoning configuration. Defaults to None.
+			include (List[str]): Additional response fields. Defaults to None.
+			tools (List[Dict[str, Any]]): Tool definitions and their settings. Defaults to None.
+			allowed_domains (List[str]): Bare web search domains, up to 100. Defaults to None.
+			previous_id (str): Prior response ID, exclusive with conversation_id. Defaults to None.
+			tool_choice (str): Tool invocation policy. Defaults to None.
+			is_parallel (bool): Allow parallel tool calls. Defaults to None.
+			context (List[Dict[str, str]]): Prior messages in chronological order. Defaults to None.
+			input_data (List[Dict[str, Any]]): Explicit input items preceding the prompt. Defaults to None.
+			vector_store_ids (List[str]): File search vector store identifiers. Defaults to None.
+			conversation_id (str): Managed conversation ID, exclusive with previous_id. Defaults to None.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			Optional[str]: Completed text or None for tool-only output.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'prompt', prompt )
 			throw_if( 'model', model )
-			self.client = OpenAI( api_key=self.api_key )
-			self.stream_requested = bool( stream )
-			self.background_requested = bool( background )
-			self.request = self.build_request( prompt=prompt, model=model,
+			self.response = None
+			self.output_text = None
+			self.build_request( prompt=prompt, model=model,
 				temperature=temperature, format=format, top_p=top_p, frequency=frequency,
 				max_tools=max_tools, presence=presence, max_tokens=max_tokens, store=store,
-				stream=False, instruct=instruct, background=False, reasoning=reasoning,
+				stream=stream, instruct=instruct, background=background, reasoning=reasoning,
 				include=include, tools=tools, allowed_domains=allowed_domains,
 				previous_id=previous_id, tool_choice=tool_choice, is_parallel=is_parallel,
 				context=context, input_data=input_data, vector_store_ids=vector_store_ids,
 				conversation_id=conversation_id )
 			
-			self.response = self.client.responses.create( **self.request )
-			self.previous_id = getattr( self.response, 'id', None )
-			self.output_text = self.get_output_text( )
-			return self.output_text
+			self.stream_requested = self.stream is True
+			self.background_requested = self.background is True
+			self.client = OpenAI( api_key=self.api_key )
+			self.complete_response( )
+			self.previous_id = self.response.id
+			return self.get_output_text( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Chat'
-			exception.method = 'generate_text( self, prompt: str ) -> str | None'
+			exception.method = 'generate_text( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
@@ -1327,7 +1222,7 @@ class Images( GPT ):
 	
 	Purpose:
 		Provides OpenAI image generation, image editing, and image analysis workflows. The class
-		stores image request options, uploaded file references, output format settings, and
+		stores image request options, inline image data, output format settings, and
 		response data used by Gipity Image mode.
 	
 	Attributes:
@@ -1335,7 +1230,7 @@ class Images( GPT ):
 		detail (Optional[str]): Detail retained by the provider wrapper.
 		size (Optional[str]): Size retained by the provider wrapper.
 		previous_id (Optional[str]): Previous id retained by the provider wrapper.
-		include (Optional[List[str]]): Include retained by the provider wrapper.
+		include (Optional[List[str]]): Additional response fields requested from the API.
 		tool_choice (Optional[str]): Tool choice retained by the provider wrapper.
 		parallel_tools (Optional[bool]): Parallel tools retained by the provider wrapper.
 		input (Optional[List[Dict[str, str]] | str]): Input retained by the provider wrapper.
@@ -1352,9 +1247,20 @@ class Images( GPT ):
 		allowed_domains (Optional[List[str]]): Allowed domains retained by the provider wrapper.
 		response_format (Optional[str]): Response format retained by the provider wrapper.
 		mime_format (Optional[str]): Mime format retained by the provider wrapper.
-		background (Optional[bool]): Background retained by the provider wrapper.
+		background (Optional[bool | str]): Execution flag or image background setting.
 		backcolor (Optional[str]): Backcolor retained by the provider wrapper.
-		compression (Optional[float]): Compression retained by the provider wrapper.
+		compression (Optional[float]): JPEG or WebP compression selected by the caller.
+		file (Optional[FileObject]): Legacy uploaded file reference.
+		instruct (Optional[str]): Original constructor instructions.
+		input_text (Optional[str]): Analysis prompt or editing instructions.
+		content (Optional[List[Dict[str, str]]]): Constructor content blocks.
+		image_content (Optional[Dict[str, Any]]): Inline vision input with detail level.
+		output_format (Optional[str]): Requested image encoding.
+		output_compression (Optional[int]): Compression percentage sent to the API.
+		data (Optional[List[Any]]): Image records returned by the SDK.
+		b64_json (Optional[str]): Encoded image in the current record.
+		url (Optional[str]): Legacy image URL in the current record.
+		outputs (List[bytes | str]): Decoded images or legacy URLs in provider order.
 	"""
 	quality: Optional[ str ]
 	detail: Optional[ str ]
@@ -1377,67 +1283,52 @@ class Images( GPT ):
 	allowed_domains: Optional[ List[ str ] ]
 	response_format: Optional[ str ]
 	mime_format: Optional[ str ]
-	background: Optional[ bool ]
+	background: Optional[ bool | str ]
 	backcolor: Optional[ str ]
 	compression: Optional[ float ]
 	
-	def __init__( self, prompt: str=None, model: str='gpt-image-1', temperature: float = None,
-			top_p: float = None, presence: float = None, frequency: float = None,
-			max_tokens: int=None, store: bool = None, stream: bool = False, backcolor: str=None,
-			instruct: str=None, background: bool = None, number: int=None,
-			image_format: str=None, include: List[ Dict[ str, str ] ]=None,
-			tools: List[ Dict[ str, str ] ]=None, max_tools: int=None,
-			respose_format: Dict[ str, str ]=None, response_format: Dict[ str, str ]=None,
-			tool_choice: str=None, image_path: str=None, is_parallel: bool = None,
-			input: List[ Dict[ str, str ] ]=None, previous_id: str=None,
-			reasoning: Dict[ str, str ]=None, input_text: str=None, image_url: str=None,
-			content: List[ Dict[ str, str ] ]=None, quality: str=None, size: str=None,
-			detail: str=None, style: str=None, compression: float = None ):
-		"""Initialize instance.
-		
+	def __init__( self, prompt: str=None, model: str='gpt-image-2.6-flare', temperature: float = None, top_p: float = None, presence: float = None, frequency: float = None, max_tokens: int=None, store: bool = None, stream: bool = False, backcolor: str=None, instruct: str=None, background: bool = None, number: int=None, image_format: str=None, include: List[ str ]=None, tools: List[ Dict[ str, str ] ]=None, max_tools: int=None, respose_format: Dict[ str, str ]=None, response_format: Dict[ str, str ]=None, tool_choice: str=None, image_path: str=None, is_parallel: bool = None, input: List[ Dict[ str, str ] ]=None, previous_id: str=None, reasoning: Dict[ str, str ]=None, input_text: str=None, image_url: str=None, content: List[ Dict[ str, str ] ]=None, quality: str=None, size: str=None, detail: str=None, style: str=None, compression: float = None ) -> None:
+		"""Initialize Images.
+
 		Purpose:
-			Initializes the Images object with default configuration, runtime state, provider
-			settings, and compatibility fields. This constructor prepares the instance for later
-			method calls without performing external work beyond local attribute assignment.
-		
+			Initialize Images settings without contacting OpenAI.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			temperature (float): Temperature value used by the operation.
-			top_p (float): Top p value used by the operation.
-			presence (float): Presence value used by the operation.
-			frequency (float): Frequency value used by the operation.
-			max_tokens (int): Max tokens value used by the operation.
-			store (bool): Store value used by the operation.
-			stream (bool): Stream value used by the operation.
-			backcolor (str): Backcolor value used by the operation.
-			instruct (str): Instruct value used by the operation.
-			background (bool): Background value used by the operation.
-			number (int): Number value used by the operation.
-			image_format (str): Image format value used by the operation.
-			include (List[Dict[str, str]]): Include value used by the operation.
-			tools (List[Dict[str, str]]): Tools value used by the operation.
-			max_tools (int): Max tools value used by the operation.
-			respose_format (Dict[str, str]): Respose format value used by the operation.
-			response_format (Dict[str, str]): Response format value used by the operation.
-			tool_choice (str): Tool choice value used by the operation.
-			image_path (str): Image path value used by the operation.
-			is_parallel (bool): Is parallel value used by the operation.
-			input (List[Dict[str, str]]): Input value used by the operation.
-			previous_id (str): Previous id value used by the operation.
-			reasoning (Dict[str, str]): Reasoning value used by the operation.
-			input_text (str): Input text value used by the operation.
-			image_url (str): Image url value used by the operation.
-			content (List[Dict[str, str]]): Content value used by the operation.
-			quality (str): Quality value used by the operation.
-			size (str): Size value used by the operation.
-			detail (str): Detail value used by the operation.
-			style (str): Style value used by the operation.
-			compression (float): Compression value used by the operation.
+			prompt (str): User request. Defaults to None.
+			model (str): OpenAI model identifier. Defaults to 'gpt-image-2.6-flare'.
+			temperature (float): Sampling temperature from 0 to 2 when supported. Defaults to None.
+			top_p (float): Nucleus sampling threshold from 0 to 1 when supported. Defaults to None.
+			presence (float): Compatibility value excluded from Responses requests. Defaults to None.
+			frequency (float): Compatibility value excluded from Responses requests. Defaults to None.
+			max_tokens (int): Output token budget. Zero selects the provider default. Defaults to None.
+			store (bool): Whether the provider stores the response. Defaults to None.
+			stream (bool): Consume server events through the terminal response. Defaults to False.
+			backcolor (str): Initial background color. Defaults to None.
+			instruct (str): Developer instructions for the model. Defaults to None.
+			background (bool): Run as a stored background response. Defaults to None.
+			number (int): Requested output count. Defaults to None.
+			image_format (str): Initial image encoding. Defaults to None.
+			include (List[str]): Additional response fields. Defaults to None.
+			tools (List[Dict[str, str]]): Tool definitions and their settings. Defaults to None.
+			max_tools (int): Maximum built-in tool calls. Zero omits the limit. Defaults to None.
+			respose_format (Dict[str, str]): Compatibility alias for response_format. Defaults to None.
+			response_format (Dict[str, str]): Initial response format. Defaults to None.
+			tool_choice (str): Tool invocation policy. Defaults to None.
+			image_path (str): Initial source image path. Defaults to None.
+			is_parallel (bool): Allow parallel tool calls. Defaults to None.
+			input (List[Dict[str, str]]): Initial input items. Defaults to None.
+			previous_id (str): Prior response ID, exclusive with conversation_id. Defaults to None.
+			reasoning (Dict[str, str]): Model-specific effort or reasoning configuration. Defaults to None.
+			input_text (str): Initial vision prompt. Defaults to None.
+			image_url (str): Initial image URL. Defaults to None.
+			content (List[Dict[str, str]]): Initial message content. Defaults to None.
+			quality (str): Image quality preset. Defaults to None.
+			size (str): Image dimensions or auto. Defaults to None.
+			detail (str): Vision detail level supported by the selected model. Defaults to None.
+			style (str): Legacy image style. Defaults to None.
+			compression (float): JPEG or WebP fraction from 0 to 1 or integer percentage above 1 through 100. Defaults to None.
 		"""
 		super( ).__init__( )
-		self.api_key = cfg.OPENAI_API_KEY
-		self.client = None
 		self.model = model
 		self.prompt = prompt
 		self.number = number
@@ -1460,6 +1351,10 @@ class Images( GPT ):
 		self.content = content
 		self.background = background
 		self.backcolor = backcolor
+		self.file_path = None
+		self.file_url = None
+		self.messages = [ ]
+		self.allowed_domains = [ ]
 		self.image_path = image_path
 		self.image_url = image_url
 		self.include = include
@@ -1471,15 +1366,14 @@ class Images( GPT ):
 		self.response_format = response_format if response_format is not None else respose_format
 		self.mime_format = image_format
 		self.parallel_tools = is_parallel
-		self.response = None
 		self.file = None
-		self.request = { }
 		self.data = None
 		self.outputs = [ ]
-		self.output_text = None
 		self.output_format = None
 		self.output_compression = None
 		self.image_content = None
+		self.b64_json = None
+		self.url = None
 	
 	@property
 	def style_options( self ) -> List[ str ]:
@@ -1510,12 +1404,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'gpt-image-2',
-				'gpt-image-1.5',
-				'gpt-image-1',
-				'gpt-image-1-mini',
-		]
+		return [ 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2' ]
 	
 	@property
 	def size_options( self ) -> List[ str ]:
@@ -1548,16 +1437,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'gpt-5.4',
-				'gpt-5.4-mini',
-				'gpt-5',
-				'gpt-5-mini',
-				'gpt-4.1',
-				'gpt-4.1-mini',
-				'gpt-4o',
-				'gpt-4o-mini',
-		]
+		return list( self.output_limits )
 	
 	@property
 	def format_options( self ) -> List[ str ]:
@@ -1571,10 +1451,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'url',
-				'b64_json',
-		]
+		return [ 'b64_json' ]
 	
 	@property
 	def mime_options( self ) -> List[ str ]:
@@ -1606,16 +1483,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'file_search_call.results',
-				'web_search_call.results',
-				'web_search_call.action.sources',
-				'message.input_image.image_url',
-				'computer_call_output.output.image_url',
-				'code_interpreter_call.outputs',
-				'reasoning.encrypted_content',
-				'message.output_text.logprobs',
-		]
+		return [ 'message.input_image.image_url', 'reasoning.encrypted_content', 'message.output_text.logprobs' ]
 	
 	@property
 	def tool_options( self ) -> List[ str ] | None:
@@ -1753,116 +1621,107 @@ class Images( GPT ):
 	
 	def supports_original_detail( self ) -> bool:
 		"""Supports original detail.
-		
+
 		Purpose:
-			Executes the supports original detail operation for the Images wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Check original-resolution support for the selected vision model.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			bool: True if original detail is available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			model_name = str( self.model or '' ).strip( ).lower( )
-			return model_name.startswith( 'gpt-5.4' ) or model_name.startswith( 'gpt-5.5' )
+			return self.model in ( 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.5',
+				'gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.3-astra' )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'supports_original_detail( self )'
+			exception.method = 'supports_original_detail( self ) -> bool'
 			Logger( ).write( exception )
 			raise exception
 	
 	def get_analysis_detail( self ) -> str:
 		"""Get analysis detail.
-		
+
 		Purpose:
-			Returns the analysis detail value for the active Images request. The method inspects
-			current runtime state and provides a safe application-facing result.
-		
+			Validate the requested detail level against the vision model.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			str: Selected detail level or auto.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if not isinstance( self.detail, str ) or not self.detail.strip( ):
+			if self.detail is None:
 				return 'auto'
-			
+			if self.detail not in self.detail_options:
+				raise ValueError( 'Unsupported image detail.' )
 			if self.detail == 'original' and not self.supports_original_detail( ):
-				return 'high'
-			
+				raise ValueError( f'{self.model} does not support original detail.' )
 			return self.detail
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'get_analysis_detail( self )'
+			exception.method = 'get_analysis_detail( self ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
 	def get_output_compression( self ) -> int | None:
 		"""Get output compression.
-		
+
 		Purpose:
-			Returns the output compression value for the active Images request. The method inspects
-			current runtime state and provides a safe application-facing result.
-		
+			Convert the image slider fraction to a JPEG or WebP compression percentage.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			Optional[int]: Compression from 0 to 100 or None when omitted.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if self.output_format not in [ 'jpeg', 'webp' ]:
-				return None
-			
 			if self.compression is None:
 				return None
-			
-			value = float( self.compression )
-			if value <= 0:
+			if type( self.compression ) not in ( float, int ) or not 0 <= self.compression <= 100:
+				raise ValueError( 'Use a compression fraction or an integer percentage.' )
+			if self.compression > 1 and self.compression % 1:
+				raise ValueError( 'Compression percentages must be whole numbers.' )
+			if self.output_format not in ( 'jpeg', 'webp' ):
 				return None
-			
-			if value <= 1:
-				value *= 100
-			
-			return max( 1, min( 100, int( round( value ) ) ) )
+			return round( self.compression * 100 if self.compression <= 1 else self.compression )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'get_output_compression( self )'
+			exception.method = 'get_output_compression( self ) -> int | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def extract_image_outputs( self ) -> str | bytes | list[ str | bytes ] | None:
 		"""Extract image outputs.
-		
+
 		Purpose:
-			Executes the extract image outputs operation for the Images wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Decode each returned image and preserve legacy URL results.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			bytes | str | list | None: One image, multiple images or no result.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.data = getattr( self.response, 'data', None )
+			if self.response is None:
+				return None
+			self.data = self.response.data
 			self.outputs = [ ]
 			
 			if self.data and len( self.data ) > 0:
 				for item in self.data:
-					self.b64_json = getattr( item, 'b64_json', None )
-					self.url = getattr( item, 'url', None )
+					self.b64_json = item.b64_json
+					self.url = item.url
 					
 					if self.b64_json:
 						self.outputs.append( base64.b64decode( self.b64_json ) )
@@ -1880,86 +1739,74 @@ class Images( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'extract_image_outputs( self )'
+			exception.method = 'extract_image_outputs( self ) -> str | bytes | list[str | bytes] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def get_output_text( self ) -> str | None:
-		"""Get output text.
-		
+	def build_image_request( self ) -> Dict[ str, Any ]:
+		"""Prepare generation and editing parameters.
+
 		Purpose:
-			Returns the output text value for the active Images request. The method inspects current
-			runtime state and provides a safe application-facing result.
-		
+			Validate shared image settings before contacting the Images API.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			Dict[str, Any]: Request fields shared by generation and editing.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			ValueError: An image option is unsupported or incompatible.
 		"""
-		try:
-			if self.response is None:
-				return None
-			
-			self.output_text = getattr( self.response, 'output_text', None )
-			if self.output_text:
-				return self.output_text
-			
-			if hasattr( self.response, 'output' ) and self.response.output:
-				text_parts = [ ]
-				for item in self.response.output:
-					if getattr( item, 'type', None ) != 'message':
-						continue
-					
-					if not hasattr( item, 'content' ) or item.content is None:
-						continue
-					
-					for block in item.content:
-						if getattr( block, 'type', None ) == 'output_text':
-							text = getattr( block, 'text', None )
-							if text:
-								text_parts.append( text )
-				
-				if len( text_parts ) > 0:
-					self.output_text = ''.join( text_parts ).strip( )
-					return self.output_text
-			
-			return None
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'gpt'
-			exception.cause = 'Images'
-			exception.method = 'get_output_text( self )'
-			Logger( ).write( exception )
-			raise exception
-	
-	def generate( self, prompt: str, number: int=1, model: str='gpt-image-1-mini',
-			size: str='1024x1024', quality: str='auto', fmt: str='jpeg',
-			compression: float = None, background: str=None ) -> str | bytes | list[
-		str | bytes ] | None:
+		if not isinstance( self.prompt, str ) or self.model not in self.model_options:
+			raise ValueError( 'Expected a text prompt and a supported image model.' )
+		if type( self.number ) is not int or not 1 <= self.number <= 10:
+			raise ValueError( 'Image count must be an integer from 1 to 10.' )
+		if self.quality not in self.quality_options:
+			raise ValueError( 'Unsupported image quality.' )
+		if self.size not in self.size_options:
+			if self.model != 'gpt-image-2' or not isinstance( self.size, str ):
+				raise ValueError( 'Unsupported image size.' )
+			parts = self.size.split( 'x' )
+			if len( parts ) != 2 or not all( value.isascii( ) and value.isdigit( ) for value in parts ):
+				raise ValueError( 'Expected WIDTHxHEIGHT.' )
+			width, height = int( parts[ 0 ] ), int( parts[ 1 ] )
+			if not width or not height or width % 16 or height % 16 or max( width, height ) > 3 * min( width, height ):
+				raise ValueError( 'Use multiples of 16 with an aspect ratio from 1:3 to 3:1.' )
+			if max( width, height ) > 3840 or width * height > 3840 * 2160:
+				raise ValueError( 'Image dimensions exceed the supported resolution.' )
+		if self.output_format not in self.mime_options:
+			raise ValueError( 'Expected png, jpeg or webp.' )
+		if self.background is not None and self.background not in self.backcolor_options:
+			raise ValueError( 'Unsupported image background.' )
+		if self.background == 'transparent' and self.output_format == 'jpeg':
+			raise ValueError( 'Transparent images require PNG or WebP.' )
+		self.output_compression = self.get_output_compression( )
+		self.request = { 'model': self.model, 'prompt': self.prompt, 'n': self.number,
+			'size': self.size, 'quality': self.quality, 'output_format': self.output_format }
+		if self.background:
+			self.request[ 'background' ] = self.background
+		if self.output_compression is not None:
+			self.request[ 'output_compression' ] = self.output_compression
+		return self.request
+	def generate( self, prompt: str, number: int=1, model: str='gpt-image-2.6-flare', size: str='1024x1024', quality: str='auto', fmt: str='jpeg', compression: float = None, background: str=None ) -> str | bytes | list[ str | bytes ] | None:
 		"""Generate.
-		
+
 		Purpose:
-			Generates one or more images from a text prompt using the configured OpenAI image model.
-			The method validates image options, executes the provider request, and returns decoded
-			image bytes or URLs.
-		
+			Generate images using the selected model, count, encoding and background.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			number (int): Number value used by the operation.
-			model (str): Model value used by the operation.
-			size (str): Size value used by the operation.
-			quality (str): Quality value used by the operation.
-			fmt (str): Fmt value used by the operation.
-			compression (float): Compression value used by the operation.
-			background (str): Background value used by the operation.
-		
+			prompt (str): User request.
+			number (int): Image count from 1 to 10. Defaults to 1.
+			model (str): OpenAI model identifier. Defaults to 'gpt-image-2.6-flare'.
+			size (str): Image dimensions or auto. Defaults to '1024x1024'.
+			quality (str): Image quality preset. Defaults to 'auto'.
+			fmt (str): PNG, JPEG or WebP in lowercase. Defaults to 'jpeg'.
+			compression (float): JPEG or WebP fraction from 0 to 1 or integer percentage above 1 through 100. Defaults to None.
+			background (str): Auto, opaque or transparent. Transparency requires PNG or WebP. Defaults to None.
+
 		Returns:
-			Generated image bytes, URLs, multiple outputs, or no value when the provider returns no
-			usable output.
-		
+			bytes | str | list | None: One image, multiple images or no result.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'prompt', prompt )
@@ -1974,103 +1821,76 @@ class Images( GPT ):
 			self.size = size
 			self.quality = quality
 			self.response_format = fmt
-			self.output_format = self.response_format.lower( ).replace( '.', '' )
+			self.output_format = self.response_format
 			self.compression = compression
 			self.background = background
-			self.output_compression = self.get_output_compression( )
-			
-			if not isinstance( self.number, int ) or self.number <= 0:
-				self.number = 1
-			
-			if self.number > 10:
-				self.number = 10
-			
-			if self.model == 'gpt-image-2' and self.background == 'transparent':
-				self.background = 'auto'
-			
+			self.build_image_request( )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'model': self.model,
-					'prompt': self.prompt,
-					'n': self.number,
-					'size': self.size,
-					'quality': self.quality,
-					'output_format': self.output_format,
-			}
-			
-			if self.background:
-				self.request[ 'background' ]=self.background
-			
-			if self.output_compression is not None:
-				self.request[ 'output_compression' ]=self.output_compression
-			
 			self.response = self.client.images.generate( **self.request )
 			return self.extract_image_outputs( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'generate( self, prompt: str )'
+			exception.method = 'generate( self, **args ) -> str | bytes | list[str | bytes] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def analyze( self, text: str, path: str, instruct: str=None, model: str='gpt-4o-mini',
-			max_tokens: int=None, temperature: float = None, include: List[ str ]=None,
-			store: bool = None, stream: bool = None, detail: str='auto' ) -> str | None:
+	def analyze( self, text: str, path: str, instruct: str=None, model: str='gpt-5.4-mini', max_tokens: int=None, temperature: float = None, include: List[ str ]=None, store: bool = None, stream: bool = None, detail: str='auto' ) -> str | None:
 		"""Analyze.
-		
+
 		Purpose:
-			Analyzes a local image with a vision-capable Responses API model. The method uploads the
-			image for vision use, builds a multimodal request, and returns the extracted text
-			response.
-		
+			Send a local image as an inline data URL with the supplied question.
+
 		Args:
-			text (str): Text value used by the operation.
-			path (str): Path value used by the operation.
-			instruct (str): Instruct value used by the operation.
-			model (str): Model value used by the operation.
-			max_tokens (int): Max tokens value used by the operation.
-			temperature (float): Temperature value used by the operation.
-			include (List[str]): Include value used by the operation.
-			store (bool): Store value used by the operation.
-			stream (bool): Stream value used by the operation.
-			detail (str): Detail value used by the operation.
-		
+			text (str): Vision question.
+			path (str): Local image path.
+			instruct (str): Developer instructions for the model. Defaults to None.
+			model (str): OpenAI model identifier. Defaults to 'gpt-5.4-mini'.
+			max_tokens (int): Output token budget. Zero selects the provider default. Defaults to None.
+			temperature (float): Sampling temperature from 0 to 2 when supported. Defaults to None.
+			include (List[str]): Additional response fields. Defaults to None.
+			store (bool): Whether the provider stores the response. Defaults to None.
+			stream (bool): Consume server events through the terminal response. Defaults to None.
+			detail (str): Vision detail level supported by the selected model. Defaults to 'auto'.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Optional[str]: Completed analysis or None for non-text output.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'text', text )
 			throw_if( 'path', path )
 			throw_if( 'model', model )
-			
+			if not isinstance( text, str ) or not isinstance( path, str ) or not isinstance( model, str ):
+				raise TypeError( 'text, path and model must be strings.' )
+			if include is not None and ( not isinstance( include, list ) or any( item not in self.include_options for item in include ) ):
+				raise ValueError( 'Unsupported image analysis include value.' )
+			self.response = None
+			self.output_text = None
+			if model in self.retired_models or model != model.strip( ):
+				raise ValueError( 'Select a current vision model.' )
 			self.input_text = text
 			self.file_path = path
-			self.instructions = instruct if isinstance( instruct, str ) else ''
+			self.instructions = instruct
 			self.model = model
-			self.max_tokens = max_tokens
+			self.max_tokens = self.normalize_max_output_tokens( max_tokens, self.model )
 			self.temperature = temperature
-			self.include = None
+			self.include = include
+			self.top_percent = None
+			self.background = False
 			self.store = store
 			self.stream = stream
 			self.detail = detail
 			self.detail = self.get_analysis_detail( )
-			self.client = OpenAI( api_key=self.api_key )
-			
-			with open( self.file_path, 'rb' ) as source:
-				self.file = self.client.files.create( file=source, purpose='vision' )
-			
-			self.image_content = {
-					'type': 'input_image',
-					'file_id': self.file.id,
-			}
-			
-			if self.detail:
-				self.image_content[ 'detail' ]=self.detail
-			
+			formats = { '.jpg': 'jpeg', '.jpeg': 'jpeg', '.png': 'png', '.webp': 'webp', '.gif': 'gif' }
+			suffix = Path( self.file_path ).suffix.lower( )
+			if suffix not in formats:
+				raise ValueError( 'Expected a JPEG, PNG, WebP or GIF image.' )
+			self.image_url = f'data:image/{formats[ suffix ]};base64,{encode_image( self.file_path )}'
+			self.image_content = { 'type': 'input_image', 'image_url': self.image_url, 'detail': self.detail }
 			self.input = [
 					{
 							'role': 'user',
@@ -2081,64 +1901,42 @@ class Images( GPT ):
 					}
 			]
 			
-			self.request = {
-					'model': self.model,
-					'input': self.input,
-			}
+			self.request = { 'model': self.model, 'input': self.input }
 			
-			if self.instructions and self.instructions.strip( ):
-				self.request[ 'instructions' ]=self.instructions.strip( )
-			
-			if isinstance( self.max_tokens, int ) and self.max_tokens > 0:
-				self.request[ 'max_output_tokens' ]=self.max_tokens
-			
-			if self.temperature is not None and not self.model.startswith( 'gpt-5' ):
-				self.request[ 'temperature' ]=self.temperature
-			
-			if self.stream is not None:
-				self.request[ 'stream' ]=self.stream
-			
-			if self.store is not None:
-				self.request[ 'store' ]=self.store
-			
-			self.response = self.client.responses.create( **self.request )
+			self.apply_response_options( )
+			self.client = OpenAI( api_key=self.api_key )
+			self.complete_response( )
 			return self.get_output_text( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'analyze( self, text: str, path: str, instruct: str=None )'
+			exception.method = 'analyze( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def edit( self, prompt: str, path: str, model: str='gpt-image-1-mini',
-			size: str='1024x1024', quality: str='auto', fmt: str='jpeg',
-			compression: float = None, background: str=None,
-			number: int=None ) -> str | bytes | list[ str | bytes ] | None:
+	def edit( self, prompt: str, path: str, model: str='gpt-image-2.6-flare', size: str='1024x1024', quality: str='auto', fmt: str='jpeg', compression: float = None, background: str=None, number: int=1 ) -> str | bytes | list[ str | bytes ] | None:
 		"""Edit.
-		
+
 		Purpose:
-			Edits a local source image using the configured OpenAI image model. The method validates
-			edit parameters, submits the source image and prompt, and returns the generated image
-			output.
-		
+			Submit a local source image and editing instructions as multipart form data.
+
 		Args:
-			prompt (str): Prompt value used by the operation.
-			path (str): Path value used by the operation.
-			model (str): Model value used by the operation.
-			size (str): Size value used by the operation.
-			quality (str): Quality value used by the operation.
-			fmt (str): Fmt value used by the operation.
-			compression (float): Compression value used by the operation.
-			background (str): Background value used by the operation.
-			number (int): Number value used by the operation.
-		
+			prompt (str): User request.
+			path (str): Local image path.
+			model (str): OpenAI model identifier. Defaults to 'gpt-image-2.6-flare'.
+			size (str): Image dimensions or auto. Defaults to '1024x1024'.
+			quality (str): Image quality preset. Defaults to 'auto'.
+			fmt (str): PNG, JPEG or WebP in lowercase. Defaults to 'jpeg'.
+			compression (float): JPEG or WebP fraction from 0 to 1 or integer percentage above 1 through 100. Defaults to None.
+			background (str): Auto, opaque or transparent. Transparency requires PNG or WebP. Defaults to None.
+			number (int): Image count from 1 to 10. Defaults to 1.
+
 		Returns:
-			Generated image bytes, URLs, multiple outputs, or no value when the provider returns no
-			usable output.
-		
+			bytes | str | list | None: One image, multiple images or no result.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'prompt', prompt )
@@ -2148,43 +1946,21 @@ class Images( GPT ):
 			throw_if( 'quality', quality )
 			throw_if( 'fmt', fmt )
 			
-			self.input_text = prompt
+			if not isinstance( path, str ):
+				raise TypeError( 'path must be a string.' )
+			self.prompt = prompt
+			self.input_text = self.prompt
 			self.file_path = path
 			self.model = model
 			self.size = size
 			self.quality = quality
 			self.response_format = fmt
-			self.output_format = self.response_format.lower( ).replace( '.', '' )
+			self.output_format = self.response_format
 			self.compression = compression
 			self.background = background
-			self.number = number
-			self.output_compression = self.get_output_compression( )
-			
-			if not isinstance( self.number, int ) or self.number <= 0:
-				self.number = 1
-			
-			if self.number > 10:
-				self.number = 10
-			
-			if self.model == 'gpt-image-2' and self.background == 'transparent':
-				self.background = 'auto'
-			
+			self.number = 1 if number is None else number
+			self.build_image_request( )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'model': self.model,
-					'prompt': self.input_text,
-					'size': self.size,
-					'quality': self.quality,
-					'output_format': self.output_format,
-					'n': self.number,
-			}
-			
-			if self.background:
-				self.request[ 'background' ]=self.background
-			
-			if self.output_compression is not None:
-				self.request[ 'output_compression' ]=self.output_compression
-			
 			with open( self.file_path, 'rb' ) as source:
 				self.response = self.client.images.edit( image=source, **self.request )
 			
@@ -2193,7 +1969,7 @@ class Images( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Images'
-			exception.method = 'edit( self, prompt: str, path: str )'
+			exception.method = 'edit( self, **args ) -> str | bytes | list[str | bytes] | None'
 			Logger( ).write( exception )
 			raise exception
 	
