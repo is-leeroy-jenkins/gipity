@@ -364,6 +364,23 @@ through the Data Management mode.
 | sqlite-vec       | Enables vector search where the extension is available.                          |
 
 
+
+
+## 🔒 Privacy and Deployment Notes
+
+| Workflow                | Data Location / Consideration                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| OpenAI-backed workflows | Prompts, files, images, audio, embeddings, and vector store data may be sent to OpenAI APIs.                      |
+| Local Document Q&A      | Uploaded files can be extracted and chunked locally before a model call is made.                                  |
+| SQLite storage          | Prompt templates, chat history, embeddings, and application tables are stored locally according to `cfg.DB_PATH`. |
+| Local GGUF fallback     | Local inference can run on-machine when the GGUF model and runtime are configured.                                |
+| Streamlit deployment    | Secrets should be configured through environment variables or Streamlit secrets rather than hard-coded values.    |
+
+## 🧪 Local Inference Notes
+
+The local GGUF fallback is a practical companion path for offline or lower-cost text workflows, but
+OpenAI-backed workflows remain the primary path for multimodal capabilities, Files API operations,
+Vector Stores, audio processing, and managed embeddings.
 ## 📦 Requirements
 
 The table below reflects the active imports and runtime features used by the attached `app.py`.
@@ -399,23 +416,6 @@ Version pins should follow the repository `requirements.txt` when present.
 | Regex                 | `regex`                        | Enhanced regular expression support.                                         | Text utilities.                                                |
 | Python Dotenv         | `python-dotenv`                | Optional `.env`-based configuration.                                         | Local development.                                             |
 
-
-
-## 🔒 Privacy and Deployment Notes
-
-| Workflow                | Data Location / Consideration                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| OpenAI-backed workflows | Prompts, files, images, audio, embeddings, and vector store data may be sent to OpenAI APIs.                      |
-| Local Document Q&A      | Uploaded files can be extracted and chunked locally before a model call is made.                                  |
-| SQLite storage          | Prompt templates, chat history, embeddings, and application tables are stored locally according to `cfg.DB_PATH`. |
-| Local GGUF fallback     | Local inference can run on-machine when the GGUF model and runtime are configured.                                |
-| Streamlit deployment    | Secrets should be configured through environment variables or Streamlit secrets rather than hard-coded values.    |
-
-## 🧪 Local Inference Notes
-
-The local GGUF fallback is a practical companion path for offline or lower-cost text workflows, but
-OpenAI-backed workflows remain the primary path for multimodal capabilities, Files API operations,
-Vector Stores, audio processing, and managed embeddings.
 
 ## 📜 License
 
