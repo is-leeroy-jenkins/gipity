@@ -2121,7 +2121,8 @@ class TTS( GPT ):
 	audio_bytes: Optional[ bytes ]
 	request: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, input: str=None, model: str='gpt-4o-mini-tts', format: str=None, instruct: str=None, voice: str=None, speed: float = None, file_path: str=None ) -> None:
+	def __init__( self, input: str=None, model: str='gpt-4o-mini-tts', format: str=None,
+		instruct: str=None, voice: str=None, speed: float=None, file_path: str=None ) -> None:
 		"""Initialize instance.
 
 		Purpose:
@@ -2284,7 +2285,9 @@ class TTS( GPT ):
 			'-i', 'pipe:0', '-f', container, 'pipe:1' ], input=audio, capture_output=True,
 			check=True, timeout=120 ).stdout
 
-	def create_speech( self, text: str, model: str='gpt-4o-mini-tts', format: str='mp3', speed: float = 1.0, voice: str='alloy', instruct: str=None, file_path: str=None ) -> bytes | None:
+	def create_speech( self, text: str, model: str='gpt-4o-mini-tts', format: str='mp3',
+		speed: float = 1.0, voice: str='alloy', instruct: str=None,
+		file_path: str=None ) -> bytes | None:
 		"""Create speech.
 
 		Purpose:
@@ -2427,7 +2430,12 @@ class Transcription( GPT ):
 	include: Optional[ List[ str ] ]
 	normalized_result: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, model: str='gpt-transcribe', temperature: float = None, prompt: str=None, number: int=None, top_p: float = None, frequency: float = None, presence: float = None, max_tokens: int=None, stream: bool = None, store: bool = None, language: str=None, instruct: str=None, format: str=None, background: bool = None, messages: List[ Dict[ str, str ] ]=None, stops: List[ str ]=None, include: List[ str ]=None ) -> None:
+	def __init__( self, model: str='gpt-transcribe', temperature: float=None,
+		prompt: str=None, number: int=None, top_p: float=None, frequency: float=None,
+		presence: float=None, max_tokens: int=None, stream: bool=None, store: bool=None,
+		language: str=None, instruct: str=None, format: str=None, background: bool=None,
+		messages: List[ Dict[ str, str ] ]=None, stops: List[ str ]=None,
+		include: List[ str ]=None ) -> None:
 		"""Initialize instance.
 
 		Purpose:
@@ -2676,7 +2684,9 @@ class Transcription( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def transcribe( self, path: str, model: str='gpt-transcribe', language: str=None, prompt: str=None, format: str=None, temperature: float = None, include: List[ str ]=None ) -> str | None:
+	def transcribe( self, path: str, model: str='gpt-transcribe', language: str=None,
+		prompt: str=None, format: str=None, temperature: float=None,
+		include: List[ str ]=None ) -> str | None:
 		"""Transcribe.
 
 		Purpose:
@@ -2824,7 +2834,10 @@ class Translation( GPT ):
 	response_format: Optional[ str ]
 	normalized_result: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, model: str='whisper-1', temperature: float = None, top_p: float = None, frequency: float = None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, audio_file: str=None, format: str=None, language: str=None ) -> None:
+	def __init__( self, model: str='whisper-1', temperature: float=None,
+		top_p: float=None, frequency: float=None, presence: float=None,
+		max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None,
+		audio_file: str=None, format: str=None, language: str=None ) -> None:
 		"""Initialize instance.
 
 		Purpose:
@@ -3072,7 +3085,8 @@ class Translation( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def translate( self, filepath: str, model: str='whisper-1', prompt: str=None, format: str=None, temperature: float = None, language: str=None ) -> str | None:
+	def translate( self, filepath: str, model: str='whisper-1', prompt: str=None, format: str=None,
+		temperature: float = None, language: str=None ) -> str | None:
 		"""Translate.
 
 		Purpose:
@@ -3529,7 +3543,7 @@ class Embeddings( GPT ):
 	
 	def create( self, text: str | List[ str ], model: str='text-embedding-3-small',
 			format: str='float', dimensions: int=None,
-			user: str=None ) -> List[ float ] | List[ List[ float ] ] | str | List[ str ] | None:
+			user: str=None ) -> List[ float ] | List[ List[ float ] ] | str | List[ str ]:
 		"""Create.
 		
 		Purpose:
@@ -4706,8 +4720,7 @@ class VectorStores( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_expires_after( self, anchor: str=None, days: int=None ) -> Dict[
-		                                                                         str, Any ] | None:
+	def build_expires_after( self, anchor: str=None, days: int=None ) -> Dict[ str, Any ] | None:
 		"""Build expires after.
 		
 		Purpose:
@@ -5965,61 +5978,15 @@ class VectorStores( GPT ):
 		Returns:
 			Member names exposed for inspection.
 		"""
-		return [
-				'api_key',
-				'client',
-				'name',
-				'description',
-				'store_id',
-				'file_id',
-				'batch_id',
-				'model',
-				'response',
-				'vector_store',
-				'vector_stores',
-				'vector_file',
-				'vector_files',
-				'file_batch',
-				'search_results',
-				'output_text',
-				'request',
-				'collections',
-				'max_search_results',
-				'model_options',
-				'ranker_options',
-				'chunking_strategy_options',
-				'validate_store_name',
-				'validate_store_id',
-				'validate_file_id',
-				'validate_batch_id',
-				'validate_file_ids',
-				'validate_max_num_results',
-				'build_expires_after',
-				'build_chunking_strategy',
-				'normalize_vector_store',
-				'normalize_vector_store_file',
-				'normalize_file_batch',
-				'normalize_search_results',
-				'create',
-				'list_stores',
-				'retrieve',
-				'update',
-				'delete',
-				'attach_file',
-				'list',
-				'list_files',
-				'retrieve_file',
-				'update_file',
-				'delete_file',
-				'retrieve_file_content',
-				'create_file_batch',
-				'retrieve_file_batch',
-				'list_file_batch_files',
-				'cancel_file_batch',
-				'search',
-				'search_store',
-				'answer_with_file_search',
-				'survey',
-		]
-		
-		
+		return [ 'api_key', 'client', 'name', 'description', 'store_id', 'file_id', 'batch_id',
+			'model', 'response', 'vector_store', 'vector_stores', 'vector_file', 'vector_files',
+			'file_batch', 'search_results', 'output_text', 'request', 'collections',
+			'max_search_results', 'model_options', 'ranker_options', 'chunking_strategy_options',
+			'validate_store_name', 'validate_store_id', 'validate_file_id', 'validate_batch_id',
+			'validate_file_ids', 'validate_max_num_results', 'build_expires_after',
+			'build_chunking_strategy', 'normalize_vector_store', 'normalize_vector_store_file',
+			'normalize_file_batch', 'normalize_search_results', 'create', 'list_stores',
+			'retrieve', 'update', 'delete', 'attach_file', 'list', 'list_files', 'retrieve_file',
+			'update_file', 'delete_file', 'retrieve_file_content', 'create_file_batch',
+			'retrieve_file_batch', 'list_file_batch_files', 'cancel_file_batch',
+			'search', 'search_store', 'answer_with_file_search', 'survey', ]
