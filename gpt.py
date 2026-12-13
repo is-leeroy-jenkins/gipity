@@ -3144,6 +3144,7 @@ class Embeddings( GPT ):
 		dimensions (Optional[int]): Dimensions retained by the provider wrapper.
 		user (Optional[str]): User retained by the provider wrapper.
 		response (Optional[CreateEmbeddingResponse]): Response retained by the provider wrapper.
+		data (Optional[List[Any]]): SDK embedding records in provider order.
 		embedding (Optional[List[float] | str]): Embedding retained by the provider wrapper.
 		embeddings (Optional[List[List[float]] | List[str]]): Embeddings retained by the provider wrapper.
 		usage (Optional[Any]): Usage retained by the provider wrapper.
@@ -3157,80 +3158,69 @@ class Embeddings( GPT ):
 	dimensions: Optional[ int ]
 	user: Optional[ str ]
 	response: Optional[ CreateEmbeddingResponse ]
+	data: Optional[ List[ Any ] ]
 	embedding: Optional[ List[ float ] | str ]
 	embeddings: Optional[ List[ List[ float ] ] | List[ str ] ]
 	usage: Optional[ Any ]
 	request: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, text: str | List[ str ]=None, model: str='text-embedding-3-small',
-			format: str='float', dimensions: int=None, user: str=None ):
+	def __init__( self, text: str | List[ str ]=None, model: str='text-embedding-3-small', format: str='float', dimensions: int=None, user: str=None ) -> None:
 		"""Initialize instance.
-		
+
 		Purpose:
-			Initializes the Embeddings object with default configuration, runtime state, provider
-			settings, and compatibility fields. This constructor prepares the instance for later
-			method calls without performing external work beyond local attribute assignment.
-		
+			Initialize Embeddings state without contacting OpenAI.
+
 		Args:
-			text (str | List[str]): Text value used by the operation.
-			model (str): Model value used by the operation.
-			format (str): Format value used by the operation.
-			dimensions (int): Dimensions value used by the operation.
-			user (str): User value used by the operation.
+			text (str | List[str]): One nonblank string or up to 2048 ordered inputs. Defaults to None.
+			model (str): Provider model identifier. Defaults to 'text-embedding-3-small'.
+			format (str): Vector encoding, float or base64. Defaults to 'float'.
+			dimensions (int): Positive output width for a model supporting reduced dimensions. Defaults to None.
+			user (str): Optional end-user identifier. Defaults to None.
 		"""
 		super( ).__init__( )
-		self.api_key = cfg.OPENAI_API_KEY
-		self.client = None
 		self.model = model
 		self.input = text
 		self.encoding_format = format
 		self.dimensions = dimensions
 		self.user = user
-		self.response = None
+		self.data = None
 		self.embedding = None
 		self.embeddings = None
 		self.usage = None
-		self.request = None
-	
+
 	@property
 	def model_options( self ) -> List[ str ] | None:
 		"""Get model options.
-		
+
 		Purpose:
-			Returns the model options exposed by the Embeddings wrapper. The property centralizes UI
-			option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose available models to Embeddings callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Available models.
 		"""
 		return [ 'text-embedding-3-small', 'text-embedding-3-large', 'text-embedding-ada-002', ]
 	
 	@property
 	def encoding_options( self ) -> List[ str ] | None:
 		"""Get encoding options.
-		
+
 		Purpose:
-			Returns the encoding options exposed by the Embeddings wrapper. The property centralizes
-			UI option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose supported vector encodings to Embeddings callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Supported vector encodings.
 		"""
 		return [ 'float', 'base64', ]
 	
 	@property
 	def model_default_dimensions( self ) -> Dict[ str, int ]:
 		"""Get model default dimensions.
-		
+
 		Purpose:
-			Returns the model default dimensions exposed by the Embeddings wrapper. The property
-			centralizes UI option values and keeps application selectors aligned with the
-			provider-specific implementation.
-		
+			Expose native widths by model to Embeddings callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			Dict[str, int]: Native widths by model.
 		"""
 		return {
 				'text-embedding-3-small': 1536,
@@ -3241,14 +3231,12 @@ class Embeddings( GPT ):
 	@property
 	def model_max_dimensions( self ) -> Dict[ str, int ]:
 		"""Get model max dimensions.
-		
+
 		Purpose:
-			Returns the model max dimensions exposed by the Embeddings wrapper. The property
-			centralizes UI option values and keeps application selectors aligned with the
-			provider-specific implementation.
-		
+			Expose maximum widths by model to Embeddings callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			Dict[str, int]: Maximum widths by model.
 		"""
 		return {
 				'text-embedding-3-small': 1536,
@@ -3259,14 +3247,12 @@ class Embeddings( GPT ):
 	@property
 	def model_dimension_support( self ) -> Dict[ str, bool ]:
 		"""Get model dimension support.
-		
+
 		Purpose:
-			Returns the model dimension support exposed by the Embeddings wrapper. The property
-			centralizes UI option values and keeps application selectors aligned with the
-			provider-specific implementation.
-		
+			Expose dimension reduction support by model to Embeddings callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			Dict[str, bool]: Dimension reduction support by model.
 		"""
 		return {
 				'text-embedding-3-small': True,
@@ -3276,91 +3262,65 @@ class Embeddings( GPT ):
 	
 	def validate_input( self, text: str | List[ str ] ) -> str | List[ str ]:
 		"""Validate input.
-		
+
 		Purpose:
-			Validates and normalizes the input value used for the Embeddings workflow. The method
-			raises an application error when required input is missing and returns a clean value
-			suitable for downstream provider calls.
-		
+			Preserve every string and its position. Reject inputs over 8192 tokens or batches over 300000 tokens.
+
 		Args:
-			text (str | List[str]): Text value used by the operation.
-		
+			text (str | List[str]): One nonblank string or up to 2048 ordered inputs.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str | List[str]: Original input in its original order.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'text', text )
-			
-			if isinstance( text, str ):
-				value = text.strip( )
-				throw_if( 'text', value )
-				return value
-			
-			if isinstance( text, list ):
-				values = [ ]
-				for item in text:
-					if not isinstance( item, str ):
-						continue
-					
-					clean = item.strip( )
-					if clean:
-						values.append( clean )
-				
-				throw_if( 'text', values )
-				return values
-			
-			raise ValueError( 'Embedding input must be a string or list of strings.' )
+			values = [ text ] if isinstance( text, str ) else text
+			if not isinstance( values, list ) or len( values ) > 2048:
+				raise ValueError( 'Expected a string or a list of up to 2048 strings.' )
+			encoding = tiktoken.get_encoding( 'cl100k_base' )
+			total = 0
+			for index, value in enumerate( values ):
+				if not isinstance( value, str ) or not value.strip( ):
+					raise ValueError( f'Embedding input {index} must be nonblank text.' )
+				count = len( encoding.encode_ordinary( value ) )
+				if count > 8192:
+					raise ValueError( f'Embedding input {index} exceeds 8192 tokens.' )
+				total += count
+				if total > 300000:
+					raise ValueError( 'Embedding request exceeds 300000 tokens.' )
+			return text
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Embeddings'
-			exception.method = 'validate_input( self, text: str | List[ str ] )'
+			exception.method = 'validate_input( self, **args ) -> str | List[str]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def validate_dimensions( self ) -> int | None:
 		"""Validate dimensions.
-		
+
 		Purpose:
-			Validates and normalizes the dimensions value used for the Embeddings workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Check the selected model and dimensions without rounding or clamping.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			int | None: Requested width or None.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			if self.dimensions is None:
 				return None
-			
-			try:
-				value = int( self.dimensions )
-			except Exception as e:
-				exception = Error( e )
-				exception.module = 'gpt'
-				exception.cause = 'Embeddings'
-				exception.method = 'validate_dimensions( ... )'
-				Logger( ).write( exception )
-				return None
-			
-			if value <= 0:
-				return None
-			
-			supports_dimensions = self.model_dimension_support.get( self.model, False )
-			if not supports_dimensions:
-				return None
-			
-			max_dimensions = self.get_max_dimensions( self.model )
-			if value > max_dimensions:
-				return max_dimensions
-			
-			return value
+			if not self.model_dimension_support[ self.model ]:
+				raise ValueError( f'{self.model} does not support custom dimensions.' )
+			maximum = self.model_max_dimensions[ self.model ]
+			if type( self.dimensions ) is not int or not 1 <= self.dimensions <= maximum:
+				raise ValueError( f'dimensions must be an integer from 1 to {maximum}.' )
+			return self.dimensions
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
@@ -3371,91 +3331,93 @@ class Embeddings( GPT ):
 	
 	def get_default_dimensions( self, model: str ) -> int:
 		"""Get default dimensions.
-		
+
 		Purpose:
-			Returns the default dimensions value for the active Embeddings request. The method
-			inspects current runtime state and provides a safe application-facing result.
-		
+			Return the native vector width for a supported model.
+
 		Args:
-			model (str): Model value used by the operation.
-		
+			model (str): Provider model identifier.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			int: Native width.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'model', model )
-			return int( self.model_default_dimensions.get( model, 1536 ) )
+			if model not in self.model_options:
+				raise ValueError( 'Unsupported embedding model.' )
+			return self.model_default_dimensions[ model ]
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Embeddings'
-			exception.method = 'get_default_dimensions( self, model: str ) -> int'
+			exception.method = 'get_default_dimensions( self, **args ) -> int'
 			Logger( ).write( exception )
 			raise exception
 	
 	def get_max_dimensions( self, model: str ) -> int:
 		"""Get max dimensions.
-		
+
 		Purpose:
-			Returns the max dimensions value for the active Embeddings request. The method inspects
-			current runtime state and provides a safe application-facing result.
-		
+			Return the maximum supported vector width.
+
 		Args:
-			model (str): Model value used by the operation.
-		
+			model (str): Provider model identifier.
+
 		Returns:
-			Requested value derived from the current runtime state.
-		
+			int: Maximum width.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'model', model )
-			return int( self.model_max_dimensions.get( model, 1536 ) )
+			if model not in self.model_options:
+				raise ValueError( 'Unsupported embedding model.' )
+			return self.model_max_dimensions[ model ]
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Embeddings'
-			exception.method = 'get_max_dimensions( self, model: str ) -> int'
+			exception.method = 'get_max_dimensions( self, **args ) -> int'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_request( self, text: str | List[ str ], model: str='text-embedding-3-small',
-			format: str='float', dimensions: int=None, user: str=None ) -> Dict[ str, Any ]:
+	def build_request( self, text: str | List[ str ], model: str='text-embedding-3-small', format: str='float', dimensions: int=None, user: str=None ) -> Dict[ str, Any ]:
 		"""Build request.
-		
+
 		Purpose:
-			Builds the request payload used for the Embeddings workflow. The method validates caller
-			input, applies compatibility defaults, and returns a provider-ready structure without
-			executing the provider request.
-		
+			Prepare the embeddings request without performing network I/O.
+
 		Args:
-			text (str | List[str]): Text value used by the operation.
-			model (str): Model value used by the operation.
-			format (str): Format value used by the operation.
-			dimensions (int): Dimensions value used by the operation.
-			user (str): User value used by the operation.
-		
+			text (str | List[str]): One nonblank string or up to 2048 ordered inputs.
+			model (str): Provider model identifier. Defaults to 'text-embedding-3-small'.
+			format (str): Vector encoding, float or base64. Defaults to 'float'.
+			dimensions (int): Positive output width for a model supporting reduced dimensions. Defaults to None.
+			user (str): Optional end-user identifier. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Dict[str, Any]: SDK parameters.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'text', text )
 			throw_if( 'model', model )
 			throw_if( 'format', format )
-			
+			if model not in self.model_options or format not in self.encoding_options:
+				raise ValueError( 'Unsupported embedding model or encoding.' )
+			if user is not None and ( not isinstance( user, str ) or not user.strip( ) or user != user.strip( ) ):
+				raise ValueError( 'Expected a nonblank user identifier without surrounding whitespace.' )
 			self.input = self.validate_input( text )
 			self.model = model
 			self.encoding_format = format
 			self.dimensions = dimensions
-			self.dimensions = self.validate_dimensions( )
-			self.user = user if isinstance( user, str ) and user.strip( ) else None
+			self.validate_dimensions( )
+			self.user = user
 			self.request = {
 					'model': self.model,
 					'input': self.input,
@@ -3463,77 +3425,70 @@ class Embeddings( GPT ):
 			}
 			
 			if self.dimensions is not None:
-				self.request[ 'dimensions' ]=self.dimensions
+				self.request[ 'dimensions' ] = self.dimensions
 			
-			if self.user:
-				self.request[ 'user' ]=self.user.strip( )
+			if self.user is not None:
+				self.request[ 'user' ] = self.user
 			
 			return self.request
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Embeddings'
-			exception.method = 'build_request( self, text: str | List[ str ], **kwargs )'
+			exception.method = 'build_request( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def create( self, text: str | List[ str ], model: str='text-embedding-3-small',
-			format: str='float', dimensions: int=None,
-			user: str=None ) -> List[ float ] | List[ List[ float ] ] | str | List[ str ] | None:
+	def create( self, text: str | List[ str ], model: str='text-embedding-3-small', format: str='float', dimensions: int=None, user: str=None ) -> List[ float ] | List[ List[ float ] ] | str | List[ str ] | None:
 		"""Create.
-		
+
 		Purpose:
-			Creates provider resources or generated outputs for the Embeddings workflow using
-			validated request state and provider-specific defaults.
-		
+			Restore input order using provider indexes and retain usage.
+
 		Args:
-			text (str | List[str]): Text value used by the operation.
-			model (str): Model value used by the operation.
-			format (str): Format value used by the operation.
-			dimensions (int): Dimensions value used by the operation.
-			user (str): User value used by the operation.
-		
+			text (str | List[str]): One nonblank string or up to 2048 ordered inputs.
+			model (str): Provider model identifier. Defaults to 'text-embedding-3-small'.
+			format (str): Vector encoding, float or base64. Defaults to 'float'.
+			dimensions (int): Positive output width for a model supporting reduced dimensions. Defaults to None.
+			user (str): Optional end-user identifier. Defaults to None.
+
 		Returns:
-			Single embedding, batch embeddings, base64 embedding content, or no value when no
-			embeddings are returned.
-		
+			List[float] | List[List[float]] | str | List[str] | None: Embedding vectors in input order.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
-			self.request = self.build_request( text=text, model=model, format=format,
-				dimensions=dimensions, user=user )
-			
-			self.response = self.client.embeddings.create( **self.request )
-			self.usage = getattr( self.response, 'usage', None )
-			self.data = getattr( self.response, 'data', None )
+			throw_if( 'text', text )
+			self.embedding = None
 			self.embeddings = [ ]
-			
-			if self.data is None or len( self.data ) == 0:
-				self.embedding = None
-				return None
-			
+			self.usage = None
+			self.response = None
+			self.data = None
+			self.build_request( text=text, model=model, format=format, dimensions=dimensions, user=user )
+			self.client = OpenAI( api_key=self.api_key )
+			self.response = self.client.embeddings.create( **self.request )
+			self.usage = self.response.usage
+			self.data = self.response.data
+			expected = 1 if isinstance( self.input, str ) else len( self.input )
+			if len( self.data ) != expected:
+				raise ValueError( 'Embedding count differs from the number of submitted inputs.' )
+			vectors = [ None ] * expected
 			for item in self.data:
-				value = getattr( item, 'embedding', None )
-				if value is not None:
-					self.embeddings.append( value )
-			
-			if len( self.embeddings ) == 0:
-				self.embedding = None
-				return None
-			
-			self.embedding = self.embeddings[ 0 ]
-			
-			if isinstance( self.input, str ):
-				return self.embedding
-			
-			return self.embeddings
+				index = item.index
+				if type( index ) is not int or not 0 <= index < expected or vectors[ index ] is not None:
+					raise ValueError( 'Duplicate or invalid embedding index.' )
+				if not item.embedding:
+					raise ValueError( f'Missing embedding at index {index}.' )
+				vectors[ index ] = item.embedding
+			self.embeddings = vectors
+			self.embedding = vectors[ 0 ]
+			return self.embedding if isinstance( self.input, str ) else self.embeddings
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Embeddings'
-			exception.method = 'create( self, text: str | List[ str ], **kwargs )'
+			exception.method = 'create( self, **args ) -> List[float] | List[List[float]] | str | List[str] | None'
 			Logger( ).write( exception )
 			raise exception
 	
@@ -3586,6 +3541,7 @@ class Files( GPT ):
 		client (Optional[OpenAI]): Client retained by the provider wrapper.
 		file (Optional[Any]): File retained by the provider wrapper.
 		file_id (Optional[str]): File id retained by the provider wrapper.
+		text_extensions (tuple): Text formats eligible for UTF-8 previews.
 		filepath (Optional[str]): Filepath retained by the provider wrapper.
 		filename (Optional[str]): Filename retained by the provider wrapper.
 		purpose (Optional[str]): Purpose retained by the provider wrapper.
@@ -3601,6 +3557,8 @@ class Files( GPT ):
 	client: Optional[ OpenAI ]
 	file: Optional[ Any ]
 	file_id: Optional[ str ]
+	text_extensions: tuple = ( '.txt', '.md', '.csv', '.tsv', '.json', '.jsonl', '.xml', '.html', '.py',
+		'.js', '.ts', '.css', '.cs', '.cpp', '.h', '.java', '.sql', '.yaml', '.yml', '.log' )
 	filepath: Optional[ str ]
 	filename: Optional[ str ]
 	purpose: Optional[ str ]
@@ -3612,34 +3570,27 @@ class Files( GPT ):
 	prompt: Optional[ str ]
 	output_text: Optional[ str ]
 	
-	def __init__( self, id: str=None, filepath: str=None, purpose: str='user_data',
-			model: str='gpt-4o-mini', prompt: str=None ):
+	def __init__( self, id: str=None, filepath: str=None, purpose: str='user_data', model: str='gpt-5.4-mini', prompt: str=None ) -> None:
 		"""Initialize instance.
-		
+
 		Purpose:
-			Initializes the Files object with default configuration, runtime state, provider
-			settings, and compatibility fields. This constructor prepares the instance for later
-			method calls without performing external work beyond local attribute assignment.
-		
+			Initialize Files state without contacting OpenAI.
+
 		Args:
-			id (str): Id value used by the operation.
-			filepath (str): Filepath value used by the operation.
-			purpose (str): Purpose value used by the operation.
-			model (str): Model value used by the operation.
-			prompt (str): Prompt value used by the operation.
+			id (str): Explicit OpenAI file identifier. Defaults to None.
+			filepath (str): Local upload path. Defaults to None.
+			purpose (str): OpenAI file purpose. Defaults to 'user_data'.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			prompt (str): User instructions for the selected documents. Defaults to None.
 		"""
 		super( ).__init__( )
-		self.api_key = cfg.OPENAI_API_KEY
-		self.client = None
 		self.file = None
 		self.file_id = id
 		self.filepath = filepath
 		self.filename = None
 		self.purpose = purpose
-		self.response = None
 		self.content = None
 		self.files = [ ]
-		self.request = None
 		self.model = model
 		self.prompt = prompt
 		self.output_text = None
@@ -3647,14 +3598,12 @@ class Files( GPT ):
 	@property
 	def upload_purpose_options( self ) -> List[ str ] | None:
 		"""Get upload purpose options.
-		
+
 		Purpose:
-			Returns the upload purpose options exposed by the Files wrapper. The property
-			centralizes UI option values and keeps application selectors aligned with the
-			provider-specific implementation.
-		
+			Expose accepted upload purposes to Files callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Accepted upload purposes.
 		"""
 		return [
 				'assistants',
@@ -3668,14 +3617,12 @@ class Files( GPT ):
 	@property
 	def file_purpose_options( self ) -> List[ str ] | None:
 		"""Get file purpose options.
-		
+
 		Purpose:
-			Returns the file purpose options exposed by the Files wrapper. The property centralizes
-			UI option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose upload and generated file purposes to Files callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Upload and generated file purposes.
 		"""
 		return [
 				'assistants',
@@ -3692,104 +3639,73 @@ class Files( GPT ):
 	@property
 	def purpose_options( self ) -> List[ str ] | None:
 		"""Get purpose options.
-		
+
 		Purpose:
-			Returns the purpose options exposed by the Files wrapper. The property centralizes UI
-			option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose upload purposes for existing selectors to Files callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Upload purposes for existing selectors.
 		"""
 		return self.upload_purpose_options
 	
 	@property
 	def model_options( self ) -> List[ str ] | None:
 		"""Get model options.
-		
+
 		Purpose:
-			Returns the model options exposed by the Files wrapper. The property centralizes UI
-			option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose available models to Files callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Available models.
 		"""
-		return [
-				'gpt-5-mini',
-				'gpt-5-nano',
-				'gpt-4.1-mini',
-				'gpt-4.1-nano',
-				'gpt-4o-mini',
-		]
+		return list( self.output_limits )
 	
-	def validate_file_id( self, id: str=None ) -> str:
+	def validate_file_id( self, id: str ) -> str:
 		"""Validate file id.
-		
+
 		Purpose:
-			Validates and normalizes the file id value used for the Files workflow. The method
-			raises an application error when required input is missing and returns a clean value
-			suitable for downstream provider calls.
-		
+			Require the supplied file identifier without falling back to previous state.
+
 		Args:
-			id (str): Id value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str: Validated value.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = id if isinstance( id, str ) and id.strip( ) else self.file_id
-			throw_if( 'id', value )
-			return value.strip( )
+			throw_if( 'id', id )
+			if not isinstance( id, str ) or not id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in id ):
+				raise ValueError( 'Invalid id.' )
+			return id
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'validate_file_id( self, id: str=None ) -> str'
+			exception.method = 'validate_file_id( self, **args ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_file_object( self, file: Any ) -> Dict[ str, Any ]:
 		"""Normalize file object.
-		
+
 		Purpose:
-			Normalizes the file object value used for the Files workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Project SDK file metadata onto the fields used by the file table.
+
 		Args:
-			file (Any): File value used by the operation.
-		
+			file (Any): File metadata as an SDK record or dictionary.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			Dict[str, Any]: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if file is None:
-				return { }
-			
-			if isinstance( file, dict ):
-				source = file
-			elif hasattr( file, 'model_dump' ):
-				source = file.model_dump( )
-			else:
-				source = {
-						'id': getattr( file, 'id', None ),
-						'bytes': getattr( file, 'bytes', None ),
-						'created_at': getattr( file, 'created_at', None ),
-						'expires_at': getattr( file, 'expires_at', None ),
-						'filename': getattr( file, 'filename', None ),
-						'object': getattr( file, 'object', None ),
-						'purpose': getattr( file, 'purpose', None ),
-						'status': getattr( file, 'status', None ),
-						'status_details': getattr( file, 'status_details', None ),
-				}
-			
+			throw_if( 'file', file )
+			source = file if isinstance( file, dict ) else file.model_dump( )
 			return {
 					'id': source.get( 'id' ),
 					'filename': source.get( 'filename' ),
@@ -3805,162 +3721,108 @@ class Files( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'normalize_file_object( self, file: Any ) -> Dict[ str, Any ]'
+			exception.method = 'normalize_file_object( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_file_list( self, response: Any, purpose: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""Normalize file list.
-		
+
 		Purpose:
-			Normalizes the file list value used for the Files workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Collect all pages and apply an optional local purpose filter to supplied records.
+
 		Args:
-			response (Any): Response value used by the operation.
-			purpose (str): Purpose value used by the operation.
-		
+			response (Any): Provider page or result collection.
+			purpose (str): OpenAI file purpose. Defaults to None.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			List[Dict[str, Any]]: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if response is None:
-				return [ ]
-			
-			if isinstance( response, list ):
-				items = response
-			elif isinstance( response, dict ):
-				items = response.get( 'data', [ ] )
-			else:
-				items = getattr( response, 'data', [ ] )
-			
-			rows: List[ Dict[ str, Any ] ]=[ ]
+			throw_if( 'response', response )
+			items = response.get( 'data', [ ] ) if isinstance( response, dict ) else response
+			rows = [ ]
 			for item in items:
 				row = self.normalize_file_object( item )
-				
-				if not row.get( 'id' ):
-					continue
-				
-				if isinstance( purpose, str ) and purpose.strip( ):
-					if row.get( 'purpose' ) != purpose.strip( ):
-						continue
-				
-				rows.append( row )
-			
+				if purpose is None or row[ 'purpose' ] == purpose:
+					rows.append( row )
 			return rows
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'normalize_file_list( self, response: Any, purpose: str=None )'
+			exception.method = 'normalize_file_list( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_file_content( self, content: Any ) -> str | bytes | Dict[ str, Any ] | None:
 		"""Normalize file content.
-		
+
 		Purpose:
-			Normalizes the file content value used for the Files workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Decode declared text content and retain opaque or undecodable bytes.
+
 		Args:
-			content (Any): Content value used by the operation.
-		
+			content (Any): Downloaded file response or previously materialized content.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			str | bytes | Dict[str, Any] | None: Decoded text or untouched data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if content is None:
-				return None
-			
-			if isinstance( content, (str, bytes, dict) ):
+			throw_if( 'content', content )
+			if isinstance( content, ( bytes, str, dict ) ):
 				return content
-			
-			if hasattr( content, 'read' ):
-				value = content.read( )
-				if isinstance( value, bytes ):
-					try:
-						return value.decode( 'utf-8' )
-					except Exception as e:
-						exception = Error( e )
-						exception.module = 'gpt'
-						exception.cause = 'Files'
-						exception.method = 'normalize_file_content( ... )'
-						Logger( ).write( exception )
-						return value
-				
-				return value
-			
-			if hasattr( content, 'text' ):
-				value = getattr( content, 'text' )
-				if isinstance( value, str ):
-					return value
-			
-			if hasattr( content, 'content' ):
-				value = getattr( content, 'content' )
-				if isinstance( value, bytes ):
-					try:
-						return value.decode( 'utf-8' )
-					except Exception as e:
-						exception = Error( e )
-						exception.module = 'gpt'
-						exception.cause = 'Files'
-						exception.method = 'normalize_file_content( ... )'
-						Logger( ).write( exception )
-						return value
-				
-				return value
-			
-			if hasattr( content, 'model_dump' ):
-				return content.model_dump( )
-			
-			return str( content )
+			data = content.read( )
+			mime = content.response.headers.get( 'content-type', '' ).split( ';' )[ 0 ].lower( )
+			known_text = self.filename and Path( self.filename ).suffix.lower( ) in self.text_extensions
+			if known_text or mime.startswith( 'text/' ) or mime in ( 'application/json', 'application/xml', 'application/jsonl' ):
+				try:
+					return data.decode( content.charset_encoding or 'utf-8' )
+				except ( UnicodeDecodeError, LookupError ):
+					return data
+			return data
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'normalize_file_content( self, content: Any )'
+			exception.method = 'normalize_file_content( self, **args ) -> str | bytes | Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def upload( self, filepath: str, purpose: str='user_data' ) -> Dict[ str, Any ] | None:
 		"""Upload.
-		
+
 		Purpose:
-			Uploads a local file to the OpenAI Files API using a validated purpose value. The method
-			stores returned metadata for later retrieval and returns normalized file details.
-		
+			Upload a local file for the selected purpose and retain its identifier.
+
 		Args:
-			filepath (str): Filepath value used by the operation.
-			purpose (str): Purpose value used by the operation.
-		
+			filepath (str): Local upload path.
+			purpose (str): OpenAI file purpose. Defaults to 'user_data'.
+
 		Returns:
-			Normalized provider result when available.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'filepath', filepath )
 			throw_if( 'purpose', purpose )
-			
-			if not os.path.exists( filepath ):
-				raise FileNotFoundError( f'File not found: {filepath}' )
-			
+			if not isinstance( filepath, str ) or not Path( filepath ).is_file( ):
+				raise ValueError( 'Expected a local file path.' )
+			if purpose not in self.upload_purpose_options:
+				raise ValueError( 'Invalid file upload purpose.' )
 			self.client = OpenAI( api_key=self.api_key )
 			self.filepath = filepath
-			self.purpose = purpose.strip( ) if isinstance( purpose, str ) else purpose
-			self.request = { 'file': filepath, 'purpose': self.purpose, }
+			self.purpose = purpose
+			self.request = { 'purpose': self.purpose }
 			with open( self.filepath, 'rb' ) as source:
-				self.response = self.client.files.create( file=source, purpose=self.purpose )
+				self.response = self.client.files.create( file=source, **self.request )
 			
 			self.file = self.response
 			metadata = self.normalize_file_object( self.response )
@@ -3971,62 +3833,61 @@ class Files( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'upload( self, filepath: str, purpose: str )'
+			exception.method = 'upload( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def list( self, purpose: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List.
-		
+
 		Purpose:
-			Lists provider resources for the Files workflow and returns normalized metadata rows
-			suitable for display or follow-on processing.
-		
+			Filter by purpose on the server and collect every file page.
+
 		Args:
-			purpose (str): Purpose value used by the operation.
-		
+			purpose (str): OpenAI file purpose. Defaults to None.
+
 		Returns:
-			Normalized metadata rows returned by the provider.
-		
+			List[Dict[str, Any]]: Matching records.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
+			if purpose is not None and ( not isinstance( purpose, str ) or not purpose.strip( ) or purpose != purpose.strip( ) ):
+				raise ValueError( 'Expected a nonblank file purpose.' )
+			self.purpose = purpose
+			self.request = { 'purpose': self.purpose } if self.purpose is not None else { }
 			self.client = OpenAI( api_key=self.api_key )
-			self.purpose = purpose.strip( ) if isinstance( purpose,
-				str ) and purpose.strip( ) else None
-			self.request = { }
-			self.response = self.client.files.list( )
-			self.files = self.normalize_file_list( self.response, purpose=self.purpose )
+			self.response = self.client.files.list( **self.request )
+			self.files = self.normalize_file_list( self.response )
 			return self.files
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'list( self, purpose: str=None ) -> List[ Dict[ str, Any ] ]'
+			exception.method = 'list( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def retrieve( self, id: str ) -> Dict[ str, Any ] | None:
 		"""Retrieve.
-		
+
 		Purpose:
-			Retrieves a selected provider resource for the Files workflow and returns normalized
-			metadata for application use.
-		
+			Read metadata for the explicitly requested resource.
+
 		Args:
-			id (str): Id value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+
 		Returns:
-			Normalized provider result when available.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.file_id = self.validate_file_id( id )
-			self.request = { 'file_id': self.file_id, }
+			self.client = OpenAI( api_key=self.api_key )
+			self.request = { 'file_id': self.file_id }
 			
 			self.response = self.client.files.retrieve( file_id=self.file_id )
 			self.file = self.response
@@ -4037,30 +3898,32 @@ class Files( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'retrieve( self, id: str ) -> Dict[ str, Any ] | None'
+			exception.method = 'retrieve( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def extract( self, id: str ) -> str | bytes | Dict[ str, Any ] | None:
 		"""Extract.
-		
+
 		Purpose:
-			Retrieves file content from the OpenAI Files API and normalizes the response into text,
-			bytes, or a serializable dictionary.
-		
+			Download the requested file. Preserve binary bytes and decode known text formats.
+
 		Args:
-			id (str): Id value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+
 		Returns:
-			Normalized provider result when available.
-		
+			str | bytes | Dict[str, Any] | None: Text or original binary data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
-			self.file_id = self.validate_file_id( id )
-			self.request = { 'file_id': self.file_id, }
+			throw_if( 'id', id )
+			if self.file is None or self.file.id != id:
+				self.retrieve( id )
+			else:
+				self.file_id = id
+			self.request = { 'file_id': self.file_id }
 			self.response = self.client.files.content( file_id=self.file_id )
 			self.content = self.normalize_file_content( self.response )
 			return self.content
@@ -4068,214 +3931,162 @@ class Files( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'extract( self, id: str )'
+			exception.method = 'extract( self, **args ) -> str | bytes | Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def delete( self, id: str ) -> Dict[ str, Any ] | None:
 		"""Delete.
-		
+
 		Purpose:
-			Deletes a selected provider resource for the Files workflow and returns the provider
-			deletion result in a normalized form.
-		
+			Delete only the resource identified by the caller.
+
 		Args:
-			id (str): Id value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+
 		Returns:
-			Normalized provider result when available.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.file_id = self.validate_file_id( id )
+			self.client = OpenAI( api_key=self.api_key )
 			self.request = {
 					'file_id': self.file_id,
 			}
 			
 			self.response = self.client.files.delete( file_id=self.file_id )
 			
-			if isinstance( self.response, dict ):
-				return self.response
-			
-			if hasattr( self.response, 'model_dump' ):
-				return self.response.model_dump( )
-			
-			return {
-					'id': getattr( self.response, 'id', self.file_id ),
-					'deleted': getattr( self.response, 'deleted', None ),
-					'object': getattr( self.response, 'object', None ),
-			}
+			return self.response if isinstance( self.response, dict ) else self.response.model_dump( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'delete( self, id: str ) -> Dict[ str, Any ] | None'
+			exception.method = 'delete( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def summarize( self, id: str, prompt: str=None, model: str='gpt-4o-mini',
-			max_chars: int=120000 ) -> str | None:
+	def summarize( self, id: str, prompt: str=None, model: str='gpt-5.4-mini', max_chars: int=0 ) -> str | None:
 		"""Summarize.
-		
+
 		Purpose:
-			Summarizes or analyzes retrieved file content with a Responses API model. The method
-			extracts file content, limits request size, and returns the generated text response.
-		
+			Send the selected file by ID or use a caller-requested text excerpt.
+
 		Args:
-			id (str): Id value used by the operation.
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			max_chars (int): Max chars value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+			prompt (str): User instructions for the selected documents. Defaults to None.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			max_chars (int): Text excerpt length. Zero uses the native file input. Defaults to 0.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			str | None: Generated text when available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
+			throw_if( 'id', id )
 			throw_if( 'model', model )
-			
-			self.file_id = self.validate_file_id( id )
-			self.prompt = prompt if isinstance( prompt, str ) and prompt.strip( ) else \
-				'Summarize the selected file content.'
+			if not isinstance( model, str ) or model != model.strip( ) or model in self.retired_models:
+				raise ValueError( 'Select a current Responses model.' )
+			if type( max_chars ) is not int or max_chars < 0:
+				raise ValueError( 'max_chars must be a nonnegative integer.' )
+			if prompt is not None and ( not isinstance( prompt, str ) or not prompt.strip( ) ):
+				raise ValueError( 'Expected a nonblank file prompt.' )
 			self.model = model
-			content = self.extract( self.file_id )
-			
-			if isinstance( content, bytes ):
-				try:
-					content_text = content.decode( 'utf-8' )
-				except Exception as e:
-					exception = Error( e )
-					exception.module = 'gpt'
-					exception.cause = 'Files'
-					exception.method = 'summarize( ... )'
-					Logger( ).write( exception )
-					content_text = str( content )
-			elif isinstance( content, dict ):
-				content_text = str( content )
+			self.prompt = 'Summarize the selected file content.' if prompt is None else prompt
+			self.output_text = None
+			metadata = self.retrieve( id )
+			suffix = Path( self.filename ).suffix.lower( )
+			if max_chars and suffix in self.text_extensions:
+				content = self.extract( self.file_id )
+				if not isinstance( content, str ):
+					raise ValueError( 'Cannot create a text excerpt from binary data.' )
+				document = { 'type': 'input_text', 'text': content[ :max_chars ] }
 			else:
-				content_text = content if isinstance( content, str ) else ''
-			
-			throw_if( 'content_text', content_text )
-			
-			if isinstance( max_chars, int ) and max_chars > 0:
-				content_text = content_text[ :max_chars ]
-			
-			self.client = OpenAI( api_key=self.api_key )
-			self.request = { 'model': self.model, 'input': [ {
-					'role': 'user',
-					'content': [
-							{
-									'type': 'input_text',
-									'text': f'{self.prompt}\n\nFile ID: {self.file_id}\n\n{content_text}',
-							}, ],
-			}, ], }
-			
-			self.response = self.client.responses.create( **self.request )
-			self.output_text = getattr( self.response, 'output_text', None )
-			
-			if self.output_text:
-				return self.output_text
-			
-			return str( self.response )
+				if metadata[ 'bytes' ] is not None and metadata[ 'bytes' ] >= 50 * 1024 * 1024:
+					raise ValueError( 'Native file inputs must be smaller than 50 MB.' )
+				document = { 'type': 'input_file', 'file_id': self.file_id }
+			self.request = { 'model': self.model, 'input': [ { 'role': 'user',
+				'content': [ { 'type': 'input_text', 'text': self.prompt }, document ] } ] }
+			self.complete_response( )
+			return self.get_output_text( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'summarize( self, id: str, prompt: str=None ) -> str | None'
+			exception.method = 'summarize( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def search( self, id: str, query: str, model: str='gpt-4o-mini',
-			max_chars: int=120000 ) -> str | None:
+	def search( self, id: str, query: str, model: str='gpt-5.4-mini', max_chars: int=0 ) -> str | None:
 		"""Search.
-		
+
 		Purpose:
-			Searches provider-managed content for the Files workflow using a validated query and
-			returns normalized search or answer results.
-		
+			Answer a question using the selected file.
+
 		Args:
-			id (str): Id value used by the operation.
-			query (str): Query value used by the operation.
-			model (str): Model value used by the operation.
-			max_chars (int): Max chars value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+			query (str): Question or search text.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			max_chars (int): Text excerpt length. Zero uses the native file input. Defaults to 0.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			str | None: Answer text when available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			throw_if( 'query', query )
 			throw_if( 'model', model )
-			self.prompt = (
-				'Answer the user question using the selected file content when possible. '
-				f'Question: {query}')
-			
-			return self.summarize(
-				id=id,
-				prompt=self.prompt,
-				model=model,
-				max_chars=max_chars )
+			throw_if( 'id', id )
+			if not isinstance( query, str ):
+				raise TypeError( 'query must be a string.' )
+			self.prompt = f'Answer the following question using the selected file: {query}'
+			return self.summarize( id=id, prompt=self.prompt, model=model, max_chars=max_chars )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'search( self, id: str, query: str ) -> str | None'
+			exception.method = 'search( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def survey( self, id: str, max_chars: int=4000 ) -> Dict[ str, Any ]:
 		"""Survey.
-		
+
 		Purpose:
-			Collects metadata, previews, or file-search output for the Files workflow and returns a
-			compact application-facing result.
-		
+			Return metadata and a bounded preview for text files. Binary previews are None.
+
 		Args:
-			id (str): Id value used by the operation.
-			max_chars (int): Max chars value used by the operation.
-		
+			id (str): Explicit OpenAI file identifier.
+			max_chars (int): Positive character limit for text previews. Defaults to 4000.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			Dict[str, Any]: Metadata and preview.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.file_id = self.validate_file_id( id )
-			metadata = self.retrieve( self.file_id )
-			content = self.extract( self.file_id )
-			if isinstance( content, bytes ):
-				try:
-					content_text = content.decode( 'utf-8' )
-				except Exception as e:
-					exception = Error( e )
-					exception.module = 'gpt'
-					exception.cause = 'Files'
-					exception.method = 'survey( ... )'
-					Logger( ).write( exception )
-					content_text = str( content )
-			elif isinstance( content, dict ):
-				content_text = str( content )
-			else:
-				content_text = content if isinstance( content, str ) else ''
-			
-			preview = content_text
-			if isinstance( max_chars, int ) and max_chars > 0:
-				preview = content_text[ :max_chars ]
-			
-			return { 'metadata': metadata, 'preview': preview, 'file_id': self.file_id, }
+			throw_if( 'id', id )
+			if type( max_chars ) is not int or max_chars < 1:
+				raise ValueError( 'max_chars must be a positive integer.' )
+			metadata = self.retrieve( id )
+			preview = None
+			if Path( self.filename ).suffix.lower( ) in self.text_extensions:
+				content = self.extract( self.file_id )
+				if isinstance( content, str ):
+					preview = content[ :max_chars ]
+			return { 'metadata': metadata, 'preview': preview, 'file_id': self.file_id }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'Files'
-			exception.method = 'survey( self, id: str ) -> Dict[ str, Any ]'
+			exception.method = 'survey( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
@@ -4369,40 +4180,32 @@ class VectorStores( GPT ):
 	collections: Optional[ Dict[ str, str ] ]
 	max_search_results: Optional[ int ]
 	
-	def __init__( self, name: str=None, store_id: str=None, file_id: str=None,
-			model: str='gpt-4o-mini', max_search_results: int=10 ):
+	def __init__( self, name: str=None, store_id: str=None, file_id: str=None, model: str='gpt-5.4-mini', max_search_results: int=10 ) -> None:
 		"""Initialize instance.
-		
+
 		Purpose:
-			Initializes the VectorStores object with default configuration, runtime state, provider
-			settings, and compatibility fields. This constructor prepares the instance for later
-			method calls without performing external work beyond local attribute assignment.
-		
+			Initialize VectorStores state without contacting OpenAI.
+
 		Args:
-			name (str): Name value used by the operation.
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-			model (str): Model value used by the operation.
-			max_search_results (int): Max search results value used by the operation.
+			name (str): Vector store name without surrounding whitespace. Defaults to None.
+			store_id (str): Explicit vector store identifier. Defaults to None.
+			file_id (str): Explicit file identifier. Defaults to None.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			max_search_results (int): Default result count from 1 to 50. Defaults to 10.
 		"""
 		super( ).__init__( )
-		self.api_key = cfg.OPENAI_API_KEY
-		self.client = None
 		self.name = name
 		self.description = None
 		self.store_id = store_id
 		self.file_id = file_id
 		self.batch_id = None
 		self.model = model
-		self.response = None
 		self.vector_store = None
 		self.vector_stores = [ ]
 		self.vector_file = None
 		self.vector_files = [ ]
 		self.file_batch = None
 		self.search_results = [ ]
-		self.output_text = None
-		self.request = None
 		self.max_search_results = max_search_results
 		self.collections = {
 				'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
@@ -4419,387 +4222,300 @@ class VectorStores( GPT ):
 	@property
 	def model_options( self ) -> List[ str ] | None:
 		"""Get model options.
-		
+
 		Purpose:
-			Returns the model options exposed by the VectorStores wrapper. The property centralizes
-			UI option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose available models to VectorStores callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Available models.
 		"""
-		return [
-				'gpt-5-mini',
-				'gpt-5-nano',
-				'gpt-4.1-mini',
-				'gpt-4.1-nano',
-				'gpt-4o-mini',
-		]
+		return list( self.output_limits )
 	
 	@property
 	def ranker_options( self ) -> List[ str ] | None:
 		"""Get ranker options.
-		
+
 		Purpose:
-			Returns the ranker options exposed by the VectorStores wrapper. The property centralizes
-			UI option values and keeps application selectors aligned with the provider-specific
-			implementation.
-		
+			Expose rankers for vector search to VectorStores callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Rankers for vector search.
 		"""
-		return [
-				'auto',
-				'default-2024-11-15',
-		]
+		return [ 'auto', 'none', 'default-2024-11-15' ]
 	
 	@property
 	def chunking_strategy_options( self ) -> List[ str ] | None:
 		"""Get chunking strategy options.
-		
+
 		Purpose:
-			Returns the chunking strategy options exposed by the VectorStores wrapper. The property
-			centralizes UI option values and keeps application selectors aligned with the
-			provider-specific implementation.
-		
+			Expose supported indexing strategies to VectorStores callers.
+
 		Returns:
-			Available option values exposed by the provider wrapper.
+			List[str] | None: Supported indexing strategies.
 		"""
 		return [
 				'auto',
 				'static',
 		]
 	
-	def validate_store_name( self, name: str=None ) -> str:
+	def validate_store_name( self, name: str ) -> str:
 		"""Validate store name.
-		
+
 		Purpose:
-			Validates and normalizes the store name value used for the VectorStores workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Check the supplied name without substituting a prior store.
+
 		Args:
-			name (str): Name value used by the operation.
-		
+			name (str): Vector store name without surrounding whitespace.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str: Validated value.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = name if isinstance( name, str ) and name.strip( ) else self.name
-			throw_if( 'name', value )
-			return value.strip( )
+			throw_if( 'name', name )
+			if not isinstance( name, str ) or name != name.strip( ):
+				raise ValueError( 'Invalid name.' )
+			return name
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_store_name( self, name: str=None ) -> str'
+			exception.method = 'validate_store_name( self, **args ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
-	def validate_store_id( self, store_id: str=None ) -> str:
+	def validate_store_id( self, store_id: str ) -> str:
 		"""Validate store id.
-		
+
 		Purpose:
-			Validates and normalizes the store id value used for the VectorStores workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Require an explicit store identifier for the current operation.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str: Validated value.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = store_id if isinstance( store_id, str ) and store_id.strip( ) else self.store_id
-			throw_if( 'store_id', value )
-			return value.strip( )
+			throw_if( 'store_id', store_id )
+			if not isinstance( store_id, str ) or not store_id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in store_id ):
+				raise ValueError( 'Invalid store_id.' )
+			return store_id
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_store_id( self, store_id: str=None ) -> str'
+			exception.method = 'validate_store_id( self, **args ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
-	def validate_file_id( self, file_id: str=None ) -> str:
+	def validate_file_id( self, file_id: str ) -> str:
 		"""Validate file id.
-		
+
 		Purpose:
-			Validates and normalizes the file id value used for the VectorStores workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Require the supplied file identifier without falling back to previous state.
+
 		Args:
-			file_id (str): File id value used by the operation.
-		
+			file_id (str): Explicit file identifier.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str: Validated value.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = file_id if isinstance( file_id, str ) and file_id.strip( ) else self.file_id
-			throw_if( 'file_id', value )
-			return value.strip( )
+			throw_if( 'file_id', file_id )
+			if not isinstance( file_id, str ) or not file_id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in file_id ):
+				raise ValueError( 'Invalid file_id.' )
+			return file_id
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_file_id( self, file_id: str=None ) -> str'
+			exception.method = 'validate_file_id( self, **args ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
-	def validate_batch_id( self, batch_id: str=None ) -> str:
+	def validate_batch_id( self, batch_id: str ) -> str:
 		"""Validate batch id.
-		
+
 		Purpose:
-			Validates and normalizes the batch id value used for the VectorStores workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Require an explicit batch identifier for the current operation.
+
 		Args:
-			batch_id (str): Batch id value used by the operation.
-		
+			batch_id (str): Explicit vector store batch identifier.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			str: Validated value.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = batch_id if isinstance( batch_id, str ) and batch_id.strip( ) else self.batch_id
-			throw_if( 'batch_id', value )
-			return value.strip( )
+			throw_if( 'batch_id', batch_id )
+			if not isinstance( batch_id, str ) or not batch_id.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in batch_id ):
+				raise ValueError( 'Invalid batch_id.' )
+			return batch_id
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_batch_id( self, batch_id: str=None ) -> str'
+			exception.method = 'validate_batch_id( self, **args ) -> str'
 			Logger( ).write( exception )
 			raise exception
 	
 	def validate_file_ids( self, file_ids: List[ str ]=None ) -> List[ str ]:
 		"""Validate file ids.
-		
+
 		Purpose:
-			Validates and normalizes the file ids value used for the VectorStores workflow. The
-			method raises an application error when required input is missing and returns a clean
-			value suitable for downstream provider calls.
-		
+			Reject an invalid collection without discarding individual entries.
+
 		Args:
-			file_ids (List[str]): File ids value used by the operation.
-		
+			file_ids (List[str]): Ordered list of file identifiers. Defaults to None.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			List[str]: Validated file identifiers.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
 			if file_ids is None:
 				return [ ]
-			
-			values = [ ]
+			if not isinstance( file_ids, list ):
+				raise TypeError( 'file_ids must be a list.' )
 			for item in file_ids:
-				if isinstance( item, str ) and item.strip( ):
-					values.append( item.strip( ) )
-			
-			return values
+				self.validate_file_id( item )
+			return file_ids
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_file_ids( self, file_ids: List[ str ]=None )'
+			exception.method = 'validate_file_ids( self, **args ) -> List[str]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def validate_max_num_results( self, max_num_results: int=None ) -> int:
 		"""Validate max num results.
-		
+
 		Purpose:
-			Validates and normalizes the max num results value used for the VectorStores workflow.
-			The method raises an application error when required input is missing and returns a
-			clean value suitable for downstream provider calls.
-		
+			Check the requested search limit without modifying it.
+
 		Args:
-			max_num_results (int): Max num results value used by the operation.
-		
+			max_num_results (int): Result count from 1 to 50. Defaults to None.
+
 		Returns:
-			Validated and normalized value for downstream use.
-		
+			int: Validated result count.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			value = self.max_search_results if max_num_results is None else int( max_num_results )
-			
-			if value < 1:
-				return 1
-			
-			if value > 50:
-				return 50
-			
+			value = self.max_search_results if max_num_results is None else max_num_results
+			if type( value ) is not int or not 1 <= value <= 50:
+				raise ValueError( 'max_num_results must be an integer from 1 to 50.' )
 			return value
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'validate_max_num_results( self, max_num_results: int=None )'
+			exception.method = 'validate_max_num_results( self, **args ) -> int'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_expires_after( self, anchor: str=None, days: int=None ) -> Dict[
-		                                                                         str, Any ] | None:
+	def build_expires_after( self, anchor: str=None, days: int=None ) -> Dict[ str, Any ] | None:
 		"""Build expires after.
-		
+
 		Purpose:
-			Builds the expires after payload used for the VectorStores workflow. The method
-			validates caller input, applies compatibility defaults, and returns a provider-ready
-			structure without executing the provider request.
-		
+			Build an expiration policy measured from the last store activity.
+
 		Args:
-			anchor (str): Anchor value used by the operation.
-			days (int): Days value used by the operation.
-		
+			anchor (str): Expiration anchor last_active_at. Defaults to None.
+			days (int): Whole days from 1 to 365. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Dict[str, Any] | None: Expiration policy or None.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if days is None:
+			if days is None and anchor is None:
 				return None
-			
-			value = int( days )
-			if value <= 0:
-				return None
-			
-			anchor_value = anchor if isinstance( anchor,
-				str ) and anchor.strip( ) else 'last_active_at'
-			
-			return {
-					'anchor': anchor_value.strip( ),
-					'days': value,
-			}
+			if anchor not in ( None, 'last_active_at' ) or type( days ) is not int or not 1 <= days <= 365:
+				raise ValueError( 'Expiration requires last_active_at and 1 to 365 whole days.' )
+			return { 'anchor': 'last_active_at', 'days': days }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'build_expires_after( self, anchor: str=None, days: int=None )'
+			exception.method = 'build_expires_after( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_chunking_strategy( self, strategy: str='auto', max_chunk_size_tokens: int=None,
-			chunk_overlap_tokens: int=None ) -> Dict[ str, Any ] | None:
+	def build_chunking_strategy( self, strategy: str='auto', max_chunk_size_tokens: int=None, chunk_overlap_tokens: int=None ) -> Dict[ str, Any ] | None:
 		"""Build chunking strategy.
-		
+
 		Purpose:
-			Builds the chunking strategy payload used for the VectorStores workflow. The method
-			validates caller input, applies compatibility defaults, and returns a provider-ready
-			structure without executing the provider request.
-		
+			Construct automatic or static indexing settings with a valid overlap.
+
 		Args:
-			strategy (str): Strategy value used by the operation.
-			max_chunk_size_tokens (int): Max chunk size tokens value used by the operation.
-			chunk_overlap_tokens (int): Chunk overlap tokens value used by the operation.
-		
+			strategy (str): Chunking mode, auto or static. Defaults to 'auto'.
+			max_chunk_size_tokens (int): Static chunk size from 100 to 4096 tokens. Defaults to None.
+			chunk_overlap_tokens (int): Overlap from zero to half the chunk size. Defaults to None.
+
 		Returns:
-			Provider-ready request structure or omitted optional payload.
-		
+			Dict[str, Any] | None: Validated chunk settings.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			strategy_value = strategy if isinstance( strategy,
-				str ) and strategy.strip( ) else 'auto'
-			strategy_value = strategy_value.strip( )
-			
-			if strategy_value == 'auto':
-				return { 'type': 'auto', }
-			
-			if strategy_value != 'static':
-				return None
-			
-			max_value = 800 if max_chunk_size_tokens is None else int( max_chunk_size_tokens )
-			overlap_value = 400 if chunk_overlap_tokens is None else int( chunk_overlap_tokens )
-			
-			if max_value < 100:
-				max_value = 100
-			
-			if max_value > 4096:
-				max_value = 4096
-			
-			if overlap_value < 0:
-				overlap_value = 0
-			
-			if overlap_value > max_value // 2:
-				overlap_value = max_value // 2
-			
-			return {
-					'type': 'static',
-					'static': {
-							'max_chunk_size_tokens': max_value,
-							'chunk_overlap_tokens': overlap_value,
-					},
-			}
+			if strategy == 'auto':
+				if max_chunk_size_tokens is not None or chunk_overlap_tokens is not None:
+					raise ValueError( 'Explicit sizes require static chunking.' )
+				return { 'type': 'auto' }
+			if strategy != 'static':
+				raise ValueError( 'Chunking must be auto or static.' )
+			size = 800 if max_chunk_size_tokens is None else max_chunk_size_tokens
+			if type( size ) is not int or not 100 <= size <= 4096:
+				raise ValueError( 'Chunk size must be an integer from 100 to 4096.' )
+			overlap = min( 400, size // 2 ) if chunk_overlap_tokens is None else chunk_overlap_tokens
+			if type( overlap ) is not int or not 0 <= overlap <= size // 2:
+				raise ValueError( 'Overlap must be a nonnegative integer no larger than half the chunk size.' )
+			return { 'type': 'static', 'static': { 'max_chunk_size_tokens': size, 'chunk_overlap_tokens': overlap } }
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'build_chunking_strategy( self, strategy: str, **kwargs )'
+			exception.method = 'build_chunking_strategy( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_vector_store( self, store: Any ) -> Dict[ str, Any ]:
 		"""Normalize vector store.
-		
+
 		Purpose:
-			Normalizes the vector store value used for the VectorStores workflow. The method
-			converts provider-specific objects, dictionaries, or compatibility inputs into a stable
-			structure for application use.
-		
+			Select store metadata, usage, counts and expiration fields.
+
 		Args:
-			store (Any): Store value used by the operation.
-		
+			store (Any): SDK vector store or dictionary.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			Dict[str, Any]: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if store is None:
-				return { }
-			
-			if isinstance( store, dict ):
-				source = store
-			elif hasattr( store, 'model_dump' ):
-				source = store.model_dump( )
-			else:
-				source = {
-						'id': getattr( store, 'id', None ),
-						'name': getattr( store, 'name', None ),
-						'description': getattr( store, 'description', None ),
-						'created_at': getattr( store, 'created_at', None ),
-						'object': getattr( store, 'object', None ),
-						'usage_bytes': getattr( store, 'usage_bytes', None ),
-						'file_counts': getattr( store, 'file_counts', None ),
-						'status': getattr( store, 'status', None ),
-						'expires_after': getattr( store, 'expires_after', None ),
-						'expires_at': getattr( store, 'expires_at', None ),
-						'last_active_at': getattr( store, 'last_active_at', None ),
-						'metadata': getattr( store, 'metadata', None ),
-				}
-			
+			throw_if( 'store', store )
+			source = store if isinstance( store, dict ) else store.model_dump( )
 			return {
 					'id': source.get( 'id' ),
 					'name': source.get( 'name' ),
@@ -4818,48 +4534,28 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'normalize_vector_store( self, store: Any ) -> Dict[ str, Any ]'
+			exception.method = 'normalize_vector_store( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_vector_store_file( self, file: Any ) -> Dict[ str, Any ]:
 		"""Normalize vector store file.
-		
+
 		Purpose:
-			Normalizes the vector store file value used for the VectorStores workflow. The method
-			converts provider-specific objects, dictionaries, or compatibility inputs into a stable
-			structure for application use.
-		
+			Preserve file indexing status, attributes and chunk settings.
+
 		Args:
-			file (Any): File value used by the operation.
-		
+			file (Any): File metadata as an SDK record or dictionary.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			Dict[str, Any]: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if file is None:
-				return { }
-			
-			if isinstance( file, dict ):
-				source = file
-			elif hasattr( file, 'model_dump' ):
-				source = file.model_dump( )
-			else:
-				source = {
-						'id': getattr( file, 'id', None ),
-						'object': getattr( file, 'object', None ),
-						'created_at': getattr( file, 'created_at', None ),
-						'vector_store_id': getattr( file, 'vector_store_id', None ),
-						'status': getattr( file, 'status', None ),
-						'last_error': getattr( file, 'last_error', None ),
-						'chunking_strategy': getattr( file, 'chunking_strategy', None ),
-						'attributes': getattr( file, 'attributes', None ),
-						'usage_bytes': getattr( file, 'usage_bytes', None ),
-				}
-			
+			throw_if( 'file', file )
+			source = file if isinstance( file, dict ) else file.model_dump( )
 			return {
 					'id': source.get( 'id' ),
 					'object': source.get( 'object' ),
@@ -4875,45 +4571,28 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'normalize_vector_store_file( self, file: Any )'
+			exception.method = 'normalize_vector_store_file( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_file_batch( self, batch: Any ) -> Dict[ str, Any ]:
 		"""Normalize file batch.
-		
+
 		Purpose:
-			Normalizes the file batch value used for the VectorStores workflow. The method converts
-			provider-specific objects, dictionaries, or compatibility inputs into a stable structure
-			for application use.
-		
+			Select ingestion status and per-state file counts.
+
 		Args:
-			batch (Any): Batch value used by the operation.
-		
+			batch (Any): SDK ingestion batch or dictionary.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			Dict[str, Any]: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if batch is None:
-				return { }
-			
-			if isinstance( batch, dict ):
-				source = batch
-			elif hasattr( batch, 'model_dump' ):
-				source = batch.model_dump( )
-			else:
-				source = {
-						'id': getattr( batch, 'id', None ),
-						'object': getattr( batch, 'object', None ),
-						'created_at': getattr( batch, 'created_at', None ),
-						'vector_store_id': getattr( batch, 'vector_store_id', None ),
-						'status': getattr( batch, 'status', None ),
-						'file_counts': getattr( batch, 'file_counts', None ),
-				}
-			
+			throw_if( 'batch', batch )
+			source = batch if isinstance( batch, dict ) else batch.model_dump( )
 			return {
 					'id': source.get( 'id' ),
 					'object': source.get( 'object' ),
@@ -4926,53 +4605,31 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'normalize_file_batch( self, batch: Any ) -> Dict[ str, Any ]'
+			exception.method = 'normalize_file_batch( self, **args ) -> Dict[str, Any]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def normalize_search_results( self, response: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Normalize search results.
-		
+
 		Purpose:
-			Normalizes the search results value used for the VectorStores workflow. The method
-			converts provider-specific objects, dictionaries, or compatibility inputs into a stable
-			structure for application use.
-		
+			Preserve ranked file identifiers, scores, attributes and matched content.
+
 		Args:
-			response (Any): Response value used by the operation.
-		
+			response (Any): Provider page or result collection.
+
 		Returns:
-			Normalized application-facing value or structure.
-		
+			List[Dict[str, Any]]: Ranked matches.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			if response is None:
-				return [ ]
-			
-			if isinstance( response, dict ):
-				items = response.get( 'data', [ ] )
-			elif isinstance( response, list ):
-				items = response
-			else:
-				items = getattr( response, 'data', [ ] )
-			
-			rows: List[ Dict[ str, Any ] ]=[ ]
+			throw_if( 'response', response )
+			items = response.get( 'data', [ ] ) if isinstance( response, dict ) else response
+			rows = [ ]
 			for item in items:
-				if isinstance( item, dict ):
-					source = item
-				elif hasattr( item, 'model_dump' ):
-					source = item.model_dump( )
-				else:
-					source = {
-							'file_id': getattr( item, 'file_id', None ),
-							'filename': getattr( item, 'filename', None ),
-							'score': getattr( item, 'score', None ),
-							'attributes': getattr( item, 'attributes', None ),
-							'content': getattr( item, 'content', None ),
-					}
-				
+				source = item if isinstance( item, dict ) else item.model_dump( )
 				rows.append(
 					{
 							'file_id': source.get( 'file_id' ),
@@ -4987,59 +4644,144 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'normalize_search_results( self, response: Any )'
+			exception.method = 'normalize_search_results( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
-	
-	def create( self, name: str, description: str=None, metadata: Dict[ str, Any ]=None,
-			expires_after: Dict[ str, Any ]=None, file_ids: List[ str ]=None,
-			chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
-		"""Create.
-		
+
+	def apply_file_options( self, attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> None:
+		"""Apply file indexing settings.
+
 		Purpose:
-			Creates provider resources or generated outputs for the VectorStores workflow using
-			validated request state and provider-specific defaults.
-		
+			Check the same options for attachments, store creation and batch ingestion.
+
 		Args:
-			name (str): Name value used by the operation.
-			description (str): Description value used by the operation.
-			metadata (Dict[str, Any]): Metadata value used by the operation.
-			expires_after (Dict[str, Any]): Expires after value used by the operation.
-			file_ids (List[str]): File ids value used by the operation.
-			chunking_strategy (Dict[str, Any]): Chunking strategy value used by the operation.
-		
+			attributes (Dict[str, Any]): Optional file attributes. Defaults to None.
+			chunking_strategy (Dict[str, Any]): Auto or static chunking. Defaults to None.
+
 		Returns:
-			Normalized provider result when available.
-		
+			None: Adds validated fields to the pending request.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			ValueError: An attribute or chunking configuration is invalid.
+		"""
+		if attributes is not None:
+			if not isinstance( attributes, dict ) or len( attributes ) > 16:
+				raise ValueError( 'Expected up to 16 file attributes.' )
+			for key, value in attributes.items( ):
+				if not isinstance( key, str ) or not key or len( key ) > 64:
+					raise ValueError( 'Attribute keys must contain 1 to 64 characters.' )
+				if not isinstance( value, ( str, int, float, bool ) ) or ( isinstance( value, str ) and len( value ) > 512 ):
+					raise ValueError( 'Expected a number, boolean or string of up to 512 characters.' )
+			self.request[ 'attributes' ] = attributes
+		if chunking_strategy is None:
+			return
+		if chunking_strategy == { 'type': 'auto' }:
+			self.request[ 'chunking_strategy' ] = chunking_strategy
+			return
+		if not isinstance( chunking_strategy, dict ) or set( chunking_strategy ) != { 'type', 'static' }:
+			raise ValueError( 'Expected an auto or static chunking strategy.' )
+		settings = chunking_strategy[ 'static' ]
+		if chunking_strategy[ 'type' ] != 'static' or not isinstance( settings, dict ):
+			raise ValueError( 'Invalid static chunking configuration.' )
+		if set( settings ) != { 'max_chunk_size_tokens', 'chunk_overlap_tokens' } or None in settings.values( ):
+			raise ValueError( 'Static chunking requires a size and overlap.' )
+		self.request[ 'chunking_strategy' ] = self.build_chunking_strategy( 'static',
+			settings[ 'max_chunk_size_tokens' ], settings[ 'chunk_overlap_tokens' ] )
+
+	def apply_store_options( self, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None ) -> None:
+		"""Apply vector store fields.
+
+		Purpose:
+			Validate metadata and expiration for both creation and updates.
+
+		Args:
+			metadata (Dict[str, Any]): Up to sixteen string pairs. Defaults to None.
+			expires_after (Dict[str, Any]): Expiration policy. Defaults to None.
+
+		Returns:
+			None: Updates the request in place.
+
+		Raises:
+			ValueError: Metadata or expiration fields are invalid.
+		"""
+		if metadata is not None:
+			if not isinstance( metadata, dict ) or len( metadata ) > 16:
+				raise ValueError( 'Expected up to 16 metadata entries.' )
+			for key, value in metadata.items( ):
+				if not isinstance( key, str ) or not key or len( key ) > 64 or not isinstance( value, str ) or len( value ) > 512:
+					raise ValueError( 'Metadata requires string keys up to 64 characters and string values up to 512.' )
+			self.request[ 'metadata' ] = metadata
+		if expires_after is not None:
+			if not isinstance( expires_after, dict ) or set( expires_after ) != { 'anchor', 'days' } or None in expires_after.values( ):
+				raise ValueError( 'Expiration requires last_active_at and days.' )
+			self.request[ 'expires_after' ] = self.build_expires_after( expires_after[ 'anchor' ], expires_after[ 'days' ] )
+
+	def build_page( self, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> Dict[ str, Any ]:
+		"""Prepare a cursor request.
+
+		Purpose:
+			Validate page size, direction and mutually exclusive cursors for vector lists.
+
+		Args:
+			limit (int): Page size from 1 to 100. Defaults to 100.
+			order (str): Creation order, asc or desc. Defaults to desc.
+			after (str): Forward cursor. Defaults to None.
+			before (str): Backward cursor. Defaults to None.
+
+		Returns:
+			Dict[str, Any]: SDK pagination arguments.
+
+		Raises:
+			ValueError: Pagination settings are invalid.
+		"""
+		if type( limit ) is not int or not 1 <= limit <= 100 or order not in ( 'asc', 'desc' ):
+			raise ValueError( 'Expected a page size from 1 to 100 and order asc or desc.' )
+		if after is not None and before is not None:
+			raise ValueError( 'Provide at most one cursor.' )
+		page = { 'limit': limit, 'order': order }
+		for key, value in ( ( 'after', after ), ( 'before', before ) ):
+			if value is not None:
+				if not isinstance( value, str ) or not value or not value.isascii( ) or not all( c.isalnum( ) or c in '_-' for c in value ):
+					raise ValueError( 'Invalid cursor.' )
+				page[ key ] = value
+		return page
+
+	def create( self, name: str, description: str=None, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None, file_ids: List[ str ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+		"""Create.
+
+		Purpose:
+			Create a store and optionally index up to 500 existing files.
+
+		Args:
+			name (str): Vector store name without surrounding whitespace.
+			description (str): Optional description accepted at creation only. Defaults to None.
+			metadata (Dict[str, Any]): Up to 16 string key/value pairs. Defaults to None.
+			expires_after (Dict[str, Any]): Expiration anchor and day count. Defaults to None.
+			file_ids (List[str]): Ordered list of file identifiers. Defaults to None.
+			chunking_strategy (Dict[str, Any]): Automatic or static chunking policy. Defaults to None.
+
+		Returns:
+			Dict[str, Any] | None: Created store metadata.
+
+		Raises:
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.name = self.validate_store_name( name )
-			self.description = description if isinstance( description,
-				str ) and description.strip( ) else None
-			
-			self.request = {
-					'name': self.name,
-			}
-			
+			if description is not None and not isinstance( description, str ):
+				raise TypeError( 'description must be a string.' )
+			self.description = description
+			self.request = { 'name': self.name }
 			if self.description:
-				self.request[ 'description' ]=self.description
-			
-			if isinstance( metadata, dict ) and len( metadata ) > 0:
-				self.request[ 'metadata' ]=metadata
-			
-			if isinstance( expires_after, dict ) and len( expires_after ) > 0:
-				self.request[ 'expires_after' ]=expires_after
-			
-			clean_file_ids = self.validate_file_ids( file_ids )
-			if len( clean_file_ids ) > 0:
-				self.request[ 'file_ids' ]=clean_file_ids
-			
-			if isinstance( chunking_strategy, dict ) and len( chunking_strategy ) > 0:
-				self.request[ 'chunking_strategy' ]=chunking_strategy
-			
+				self.request[ 'description' ] = self.description
+			self.apply_store_options( metadata, expires_after )
+			ids = self.validate_file_ids( file_ids )
+			if len( ids ) > 500:
+				raise ValueError( 'A new vector store accepts at most 500 initial files.' )
+			if ids:
+				self.request[ 'file_ids' ] = ids
+				self.apply_file_options( chunking_strategy=chunking_strategy )
+			self.client = OpenAI( api_key=self.api_key )
 			self.response = self.client.vector_stores.create( **self.request )
 			self.vector_store = self.normalize_vector_store( self.response )
 			self.store_id = self.vector_store.get( 'id' )
@@ -5048,75 +4790,61 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'create( self, name: str, **kwargs ) -> Dict[ str, Any ] | None'
+			exception.method = 'create( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_stores( self, limit: int=100, order: str='desc',
-			after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
+	def list_stores( self, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List stores.
-		
+
 		Purpose:
-			Executes the list stores operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Collect all pages by default or a single page when a cursor is supplied.
+
 		Args:
-			limit (int): Limit value used by the operation.
-			order (str): Order value used by the operation.
-			after (str): After value used by the operation.
-			before (str): Before value used by the operation.
-		
+			limit (int): SDK page size from 1 to 100. Defaults to 100.
+			order (str): Creation order, asc or desc. Defaults to 'desc'.
+			after (str): Forward cursor for a single page. Defaults to None.
+			before (str): Backward cursor for a single page. Defaults to None.
+
 		Returns:
-			Normalized metadata rows returned by the provider.
-		
+			List[Dict[str, Any]]: Matching records.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
+			self.request = self.build_page( limit, order, after, before )
 			self.client = OpenAI( api_key=self.api_key )
-			self.request = {
-					'limit': limit,
-					'order': order,
-			}
-			
-			if isinstance( after, str ) and after.strip( ):
-				self.request[ 'after' ]=after.strip( )
-			
-			if isinstance( before, str ) and before.strip( ):
-				self.request[ 'before' ]=before.strip( )
-			
 			self.response = self.client.vector_stores.list( **self.request )
-			items = getattr( self.response, 'data', [ ] )
+			items = self.response if after is None and before is None else self.response.data
 			self.vector_stores = [ self.normalize_vector_store( item ) for item in items ]
 			return self.vector_stores
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'list_stores( self, limit: int=100 )'
+			exception.method = 'list_stores( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def retrieve( self, store_id: str ) -> Dict[ str, Any ] | None:
 		"""Retrieve.
-		
+
 		Purpose:
-			Retrieves a selected provider resource for the VectorStores workflow and returns
-			normalized metadata for application use.
-		
+			Read metadata for the explicitly requested resource.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+
 		Returns:
-			Normalized provider result when available.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
+			self.client = OpenAI( api_key=self.api_key )
 			self.request = {
 					'vector_store_id': self.store_id,
 			}
@@ -5129,53 +4857,41 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'retrieve( self, store_id: str ) -> Dict[ str, Any ] | None'
+			exception.method = 'retrieve( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def update( self, store_id: str, name: str=None, description: str=None,
-			metadata: Dict[ str, Any ]=None,
-			expires_after: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def update( self, store_id: str, name: str=None, description: str=None, metadata: Dict[ str, Any ]=None, expires_after: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Update.
-		
+
 		Purpose:
-			Executes the update operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Update store name, metadata or expiration. Description changes are unsupported.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			name (str): Name value used by the operation.
-			description (str): Description value used by the operation.
-			metadata (Dict[str, Any]): Metadata value used by the operation.
-			expires_after (Dict[str, Any]): Expires after value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			name (str): Vector store name without surrounding whitespace. Defaults to None.
+			description (str): Optional description accepted at creation only. Defaults to None.
+			metadata (Dict[str, Any]): Up to 16 string key/value pairs. Defaults to None.
+			expires_after (Dict[str, Any]): Expiration anchor and day count. Defaults to None.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
+			if description is not None:
+				raise ValueError( 'OpenAI supports a vector store description only during creation.' )
 			self.request = { }
-			
-			if isinstance( name, str ) and name.strip( ):
-				self.request[ 'name' ]=name.strip( )
-			
-			if isinstance( description, str ) and description.strip( ):
-				self.request[ 'description' ]=description.strip( )
-			
-			if isinstance( metadata, dict ):
-				self.request[ 'metadata' ]=metadata
-			
-			if isinstance( expires_after, dict ) and len( expires_after ) > 0:
-				self.request[ 'expires_after' ]=expires_after
-			
-			if len( self.request ) == 0:
+			if name is not None:
+				self.name = self.validate_store_name( name )
+				self.request[ 'name' ] = self.name
+			self.apply_store_options( metadata, expires_after )
+			if not self.request:
 				return self.retrieve( self.store_id )
-			
+			self.client = OpenAI( api_key=self.api_key )
 			self.response = self.client.vector_stores.update(
 				vector_store_id=self.store_id,
 				**self.request )
@@ -5186,29 +4902,28 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'update( self, store_id: str, **kwargs )'
+			exception.method = 'update( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def delete( self, store_id: str ) -> Dict[ str, Any ] | None:
 		"""Delete.
-		
+
 		Purpose:
-			Deletes a selected provider resource for the VectorStores workflow and returns the
-			provider deletion result in a normalized form.
-		
+			Delete only the resource identified by the caller.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+
 		Returns:
-			Normalized provider result when available.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
+			self.client = OpenAI( api_key=self.api_key )
 			self.request = {
 					'vector_store_id': self.store_id,
 			}
@@ -5216,60 +4931,41 @@ class VectorStores( GPT ):
 			self.response = self.client.vector_stores.delete(
 				vector_store_id=self.store_id )
 			
-			if isinstance( self.response, dict ):
-				return self.response
-			
-			if hasattr( self.response, 'model_dump' ):
-				return self.response.model_dump( )
-			
-			return {
-					'id': getattr( self.response, 'id', self.store_id ),
-					'deleted': getattr( self.response, 'deleted', None ),
-					'object': getattr( self.response, 'object', None ),
-			}
+			return self.response if isinstance( self.response, dict ) else self.response.model_dump( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'delete( self, store_id: str ) -> Dict[ str, Any ] | None'
+			exception.method = 'delete( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def attach_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None,
-			chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def attach_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Attach file.
-		
+
 		Purpose:
-			Executes the attach file operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Index an uploaded file with optional attributes and chunk settings.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-			attributes (Dict[str, Any]): Attributes value used by the operation.
-			chunking_strategy (Dict[str, Any]): Chunking strategy value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_id (str): Explicit file identifier.
+			attributes (Dict[str, Any]): File attributes for filtering. Defaults to None.
+			chunking_strategy (Dict[str, Any]): Automatic or static chunking policy. Defaults to None.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
+			self.client = OpenAI( api_key=self.api_key )
 			self.request = {
 					'file_id': self.file_id,
 			}
-			
-			if isinstance( attributes, dict ) and len( attributes ) > 0:
-				self.request[ 'attributes' ]=attributes
-			
-			if isinstance( chunking_strategy, dict ) and len( chunking_strategy ) > 0:
-				self.request[ 'chunking_strategy' ]=chunking_strategy
-			
+			self.apply_file_options( attributes, chunking_strategy )
 			self.response = self.client.vector_stores.files.create(
 				vector_store_id=self.store_id,
 				**self.request )
@@ -5280,104 +4976,98 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'attach_file( self, store_id: str, file_id: str )'
+			exception.method = 'attach_file( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def list( self, store_id: str, limit: int=100, order: str='desc' ) -> List[
-		Dict[ str, Any ] ]:
+	def list( self, store_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List.
-		
+
 		Purpose:
-			Lists provider resources for the VectorStores workflow and returns normalized metadata
-			rows suitable for display or follow-on processing.
-		
+			Collect all pages by default or a single page when a cursor is supplied.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			limit (int): Limit value used by the operation.
-			order (str): Order value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			limit (int): SDK page size from 1 to 100. Defaults to 100.
+			order (str): Creation order, asc or desc. Defaults to 'desc'.
+			after (str): Forward cursor for a single page. Defaults to None.
+			before (str): Backward cursor for a single page. Defaults to None.
+
 		Returns:
-			Normalized metadata rows returned by the provider.
-		
+			List[Dict[str, Any]]: Matching records.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			return self.list_files( store_id=store_id, limit=limit, order=order )
+			throw_if( 'store_id', store_id )
+			return self.list_files( store_id=store_id, limit=limit, order=order, after=after, before=before )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'list( self, store_id: str ) -> List[ Dict[ str, Any ] ]'
+			exception.method = 'list( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_files( self, store_id: str, limit: int=100,
-			order: str='desc' ) -> List[ Dict[ str, Any ] ]:
+	def list_files( self, store_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List files.
-		
+
 		Purpose:
-			Executes the list files operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Collect all pages by default or a single page when a cursor is supplied.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			limit (int): Limit value used by the operation.
-			order (str): Order value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			limit (int): SDK page size from 1 to 100. Defaults to 100.
+			order (str): Creation order, asc or desc. Defaults to 'desc'.
+			after (str): Forward cursor for a single page. Defaults to None.
+			before (str): Backward cursor for a single page. Defaults to None.
+
 		Returns:
-			Normalized metadata rows returned by the provider.
-		
+			List[Dict[str, Any]]: Matching records.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
-			self.request = {
-					'limit': limit,
-					'order': order,
-			}
-			
+			self.request = self.build_page( limit, order, after, before )
+			self.client = OpenAI( api_key=self.api_key )
 			self.response = self.client.vector_stores.files.list(
 				vector_store_id=self.store_id,
 				**self.request )
 			
-			items = getattr( self.response, 'data', [ ] )
+			items = self.response if after is None and before is None else self.response.data
 			self.vector_files = [ self.normalize_vector_store_file( item ) for item in items ]
 			return self.vector_files
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'list_files( self, store_id: str )'
+			exception.method = 'list_files( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def retrieve_file( self, store_id: str, file_id: str ) -> Dict[ str, Any ] | None:
 		"""Retrieve file.
-		
+
 		Purpose:
-			Executes the retrieve file operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Read the indexing record for one file in the selected store.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_id (str): Explicit file identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
+			self.client = OpenAI( api_key=self.api_key )
 			
 			self.response = self.client.vector_stores.files.retrieve(
 				vector_store_id=self.store_id,
@@ -5389,39 +5079,35 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'retrieve_file( self, store_id: str, file_id: str )'
+			exception.method = 'retrieve_file( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def update_file( self, store_id: str, file_id: str,
-			attributes: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def update_file( self, store_id: str, file_id: str, attributes: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Update file.
-		
+
 		Purpose:
-			Executes the update file operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Replace indexed file attributes. An empty mapping clears the attributes.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-			attributes (Dict[str, Any]): Attributes value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_id (str): Explicit file identifier.
+			attributes (Dict[str, Any]): Required replacement attributes. Pass an empty dictionary to clear. Defaults to None.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
+			self.client = OpenAI( api_key=self.api_key )
 			self.request = { }
-			
-			if isinstance( attributes, dict ):
-				self.request[ 'attributes' ]=attributes
-			
+			if attributes is None:
+				raise ValueError( 'Supply file attributes or an empty dictionary to clear them.' )
+			self.apply_file_options( attributes=attributes )
 			self.response = self.client.vector_stores.files.update(
 				vector_store_id=self.store_id,
 				file_id=self.file_id,
@@ -5433,78 +5119,64 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'update_file( self, store_id: str, file_id: str )'
+			exception.method = 'update_file( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def delete_file( self, store_id: str, file_id: str ) -> Dict[ str, Any ] | None:
 		"""Delete file.
-		
+
 		Purpose:
-			Executes the delete file operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Detach the selected file from the store without deleting the uploaded file.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_id (str): Explicit file identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
+			self.client = OpenAI( api_key=self.api_key )
 			
 			self.response = self.client.vector_stores.files.delete(
 				vector_store_id=self.store_id,
 				file_id=self.file_id )
 			
-			if isinstance( self.response, dict ):
-				return self.response
-			
-			if hasattr( self.response, 'model_dump' ):
-				return self.response.model_dump( )
-			
-			return {
-					'id': getattr( self.response, 'id', self.file_id ),
-					'deleted': getattr( self.response, 'deleted', None ),
-					'object': getattr( self.response, 'object', None ),
-			}
+			return self.response if isinstance( self.response, dict ) else self.response.model_dump( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'delete_file( self, store_id: str, file_id: str )'
+			exception.method = 'delete_file( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def retrieve_file_content( self, store_id: str, file_id: str ) -> Any:
 		"""Retrieve file content.
-		
+
 		Purpose:
-			Executes the retrieve file content operation for the VectorStores wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Read parsed file content from the selected vector store.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_id (str): File id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_id (str): Explicit file identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Any: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.file_id = self.validate_file_id( file_id )
+			self.client = OpenAI( api_key=self.api_key )
 			
 			self.response = self.client.vector_stores.files.content(
 				vector_store_id=self.store_id,
@@ -5515,51 +5187,37 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'retrieve_file_content( self, store_id: str, file_id: str )'
+			exception.method = 'retrieve_file_content( self, **args ) -> Any'
 			Logger( ).write( exception )
 			raise exception
 	
-	def create_file_batch( self, store_id: str, file_ids: List[ str ],
-			attributes: Dict[ str, Any ]=None,
-			chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
+	def create_file_batch( self, store_id: str, file_ids: List[ str ], attributes: Dict[ str, Any ]=None, chunking_strategy: Dict[ str, Any ]=None ) -> Dict[ str, Any ] | None:
 		"""Create file batch.
-		
+
 		Purpose:
-			Executes the create file batch operation for the VectorStores wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Submit up to 2000 files for indexing in one batch.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			file_ids (List[str]): File ids value used by the operation.
-			attributes (Dict[str, Any]): Attributes value used by the operation.
-			chunking_strategy (Dict[str, Any]): Chunking strategy value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			file_ids (List[str]): Ordered list of file identifiers.
+			attributes (Dict[str, Any]): File attributes for filtering. Defaults to None.
+			chunking_strategy (Dict[str, Any]): Automatic or static chunking policy. Defaults to None.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
-			clean_file_ids = self.validate_file_ids( file_ids )
-			throw_if( 'file_ids', clean_file_ids )
-			
-			if len( clean_file_ids ) > 2000:
+			self.client = OpenAI( api_key=self.api_key )
+			throw_if( 'file_ids', file_ids )
+			ids = self.validate_file_ids( file_ids )
+			if len( ids ) > 2000:
 				raise ValueError( 'Vector store file batches cannot exceed 2000 files.' )
-			
-			self.request = {
-					'file_ids': clean_file_ids,
-			}
-			
-			if isinstance( attributes, dict ) and len( attributes ) > 0:
-				self.request[ 'attributes' ]=attributes
-			
-			if isinstance( chunking_strategy, dict ) and len( chunking_strategy ) > 0:
-				self.request[ 'chunking_strategy' ]=chunking_strategy
-			
+			self.request = { 'file_ids': ids }
+			self.apply_file_options( attributes, chunking_strategy )
 			self.response = self.client.vector_stores.file_batches.create(
 				vector_store_id=self.store_id,
 				**self.request )
@@ -5571,32 +5229,30 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'create_file_batch( self, store_id: str, file_ids: List[ str ] )'
+			exception.method = 'create_file_batch( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
 	def retrieve_file_batch( self, store_id: str, batch_id: str ) -> Dict[ str, Any ] | None:
 		"""Retrieve file batch.
-		
+
 		Purpose:
-			Executes the retrieve file batch operation for the VectorStores wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Retrieve the ingestion status and counts for one batch.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			batch_id (str): Batch id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			batch_id (str): Explicit vector store batch identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.batch_id = self.validate_batch_id( batch_id )
+			self.client = OpenAI( api_key=self.api_key )
 			
 			self.response = self.client.vector_stores.file_batches.retrieve(
 				vector_store_id=self.store_id,
@@ -5608,73 +5264,68 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'retrieve_file_batch( self, store_id: str, batch_id: str )'
+			exception.method = 'retrieve_file_batch( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def list_file_batch_files( self, store_id: str, batch_id: str,
-			limit: int=100 ) -> List[ Dict[ str, Any ] ]:
+	def list_file_batch_files( self, store_id: str, batch_id: str, limit: int=100, order: str='desc', after: str=None, before: str=None ) -> List[ Dict[ str, Any ] ]:
 		"""List file batch files.
-		
+
 		Purpose:
-			Executes the list file batch files operation for the VectorStores wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Collect all pages by default or a single page when a cursor is supplied.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			batch_id (str): Batch id value used by the operation.
-			limit (int): Limit value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			batch_id (str): Explicit vector store batch identifier.
+			limit (int): SDK page size from 1 to 100. Defaults to 100.
+			order (str): Creation order, asc or desc. Defaults to 'desc'.
+			after (str): Forward cursor for a single page. Defaults to None.
+			before (str): Backward cursor for a single page. Defaults to None.
+
 		Returns:
-			Normalized metadata rows returned by the provider.
-		
+			List[Dict[str, Any]]: Matching records.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.batch_id = self.validate_batch_id( batch_id )
-			
-			self.response = self.client.vector_stores.file_batches.files.list(
-				vector_store_id=self.store_id,
-				batch_id=self.batch_id,
-				limit=limit )
-			
-			items = getattr( self.response, 'data', [ ] )
+			self.request = self.build_page( limit, order, after, before )
+			self.client = OpenAI( api_key=self.api_key )
+			self.response = self.client.vector_stores.file_batches.list_files(
+				vector_store_id=self.store_id, batch_id=self.batch_id, **self.request )
+			items = self.response if after is None and before is None else self.response.data
 			self.vector_files = [ self.normalize_vector_store_file( item ) for item in items ]
 			return self.vector_files
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'list_file_batch_files( self, store_id: str, batch_id: str )'
+			exception.method = 'list_file_batch_files( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
 	def cancel_file_batch( self, store_id: str, batch_id: str ) -> Dict[ str, Any ] | None:
 		"""Cancel file batch.
-		
+
 		Purpose:
-			Executes the cancel file batch operation for the VectorStores wrapper. The method
-			validates required inputs, updates runtime state, and returns the application-facing
-			result produced by the operation.
-		
+			Request cancellation of the specified ingestion batch.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			batch_id (str): Batch id value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			batch_id (str): Explicit vector store batch identifier.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			Dict[str, Any] | None: Normalized resource data.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
 			self.batch_id = self.validate_batch_id( batch_id )
+			self.client = OpenAI( api_key=self.api_key )
 			
 			self.response = self.client.vector_stores.file_batches.cancel(
 				vector_store_id=self.store_id,
@@ -5686,34 +5337,33 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'cancel_file_batch( self, store_id: str, batch_id: str )'
+			exception.method = 'cancel_file_batch( self, **args ) -> Dict[str, Any] | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def search( self, store_id: str, query: str, max_num_results: int=10,
-			filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None,
-			rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
+	def search( self, store_id: str, query: str, max_num_results: int=10, filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None, rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
 		"""Search.
-		
+
 		Purpose:
-			Searches provider-managed content for the VectorStores workflow using a validated query
-			and returns normalized search or answer results.
-		
+			Delegate to vector search without changing the query or ranking settings.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			query (str): Query value used by the operation.
-			max_num_results (int): Max num results value used by the operation.
-			filters (Dict[str, Any]): Filters value used by the operation.
-			ranking_options (Dict[str, Any]): Ranking options value used by the operation.
-			rewrite_query (bool): Rewrite query value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			query (str): Question or search text.
+			max_num_results (int): Result count from 1 to 50. Defaults to 10.
+			filters (Dict[str, Any]): Comparison or compound search filter. Defaults to None.
+			ranking_options (Dict[str, Any]): Ranker and optional score threshold from 0 to 1. Defaults to None.
+			rewrite_query (bool): Whether to rewrite the search query. Defaults to None.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			List[Dict[str, Any]]: Ranked search results.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
+			throw_if( 'store_id', store_id )
+			throw_if( 'query', query )
 			return self.search_store( store_id=store_id, query=query,
 				max_num_results=max_num_results,
 				filters=filters, ranking_options=ranking_options, rewrite_query=rewrite_query )
@@ -5721,53 +5371,54 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'search( self, store_id: str, query: str )'
+			exception.method = 'search( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def search_store( self, store_id: str, query: str, max_num_results: int=10,
-			filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None,
-			rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
+	def search_store( self, store_id: str, query: str, max_num_results: int=10, filters: Dict[ str, Any ]=None, ranking_options: Dict[ str, Any ]=None, rewrite_query: bool = None ) -> List[ Dict[ str, Any ] ]:
 		"""Search store.
-		
+
 		Purpose:
-			Executes the search store operation for the VectorStores wrapper. The method validates
-			required inputs, updates runtime state, and returns the application-facing result
-			produced by the operation.
-		
+			Run a vector search and retain ranked results in provider order.
+
 		Args:
-			store_id (str): Store id value used by the operation.
-			query (str): Query value used by the operation.
-			max_num_results (int): Max num results value used by the operation.
-			filters (Dict[str, Any]): Filters value used by the operation.
-			ranking_options (Dict[str, Any]): Ranking options value used by the operation.
-			rewrite_query (bool): Rewrite query value used by the operation.
-		
+			store_id (str): Explicit vector store identifier.
+			query (str): Question or search text.
+			max_num_results (int): Result count from 1 to 50. Defaults to 10.
+			filters (Dict[str, Any]): Comparison or compound search filter. Defaults to None.
+			ranking_options (Dict[str, Any]): Ranker and optional score threshold from 0 to 1. Defaults to None.
+			rewrite_query (bool): Whether to rewrite the search query. Defaults to None.
+
 		Returns:
-			Application-facing result produced by the operation.
-		
+			List[Dict[str, Any]]: Ranked matches.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
 			self.store_id = self.validate_store_id( store_id )
+			self.client = OpenAI( api_key=self.api_key )
 			throw_if( 'query', query )
-			
-			self.request = {
-					'query': query.strip( ),
-					'max_num_results': self.validate_max_num_results( max_num_results ),
-			}
-			
-			if isinstance( filters, dict ) and len( filters ) > 0:
-				self.request[ 'filters' ]=filters
-			
-			if isinstance( ranking_options, dict ) and len( ranking_options ) > 0:
-				self.request[ 'ranking_options' ]=ranking_options
-			
-			if isinstance( rewrite_query, bool ):
-				self.request[ 'rewrite_query' ]=rewrite_query
-			
+			if not isinstance( query, str ):
+				raise TypeError( 'query must be a string.' )
+			self.request = { 'query': query, 'max_num_results': self.validate_max_num_results( max_num_results ) }
+			if filters is not None:
+				if not isinstance( filters, dict ) or not filters:
+					raise ValueError( 'Expected a nonempty search filter.' )
+				self.request[ 'filters' ] = filters
+			if ranking_options is not None:
+				if not isinstance( ranking_options, dict ) or set( ranking_options ) - { 'ranker', 'score_threshold' }:
+					raise ValueError( 'Invalid ranking options.' )
+				if ranking_options.get( 'ranker', 'auto' ) not in self.ranker_options:
+					raise ValueError( 'Unsupported ranker.' )
+				score = ranking_options.get( 'score_threshold', 0 )
+				if type( score ) not in ( int, float ) or not 0 <= score <= 1:
+					raise ValueError( 'score_threshold must be between 0 and 1.' )
+				self.request[ 'ranking_options' ] = ranking_options
+			if rewrite_query is not None:
+				if not isinstance( rewrite_query, bool ):
+					raise TypeError( 'rewrite_query must be boolean.' )
+				self.request[ 'rewrite_query' ] = rewrite_query
 			self.response = self.client.vector_stores.search(
 				vector_store_id=self.store_id,
 				**self.request )
@@ -5778,118 +5429,90 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'search_store( self, store_id: str, query: str )'
+			exception.method = 'search_store( self, **args ) -> List[Dict[str, Any]]'
 			Logger( ).write( exception )
 			raise exception
 	
-	def answer_with_file_search( self, store_ids: List[ str ], prompt: str,
-			model: str='gpt-4o-mini', max_num_results: int=10,
-			instructions: str=None ) -> str | None:
+	def answer_with_file_search( self, store_ids: List[ str ], prompt: str, model: str='gpt-5.4-mini', max_num_results: int=10, instructions: str=None ) -> str | None:
 		"""Answer with file search.
-		
+
 		Purpose:
-			Answers a user prompt with the Responses API file_search tool across selected vector
-			stores. The method validates vector store identifiers and returns the generated answer
-			text.
-		
+			Require file search and retain retrieved sources separately from the answer.
+
 		Args:
-			store_ids (List[str]): Store ids value used by the operation.
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			max_num_results (int): Max num results value used by the operation.
-			instructions (str): Instructions value used by the operation.
-		
+			store_ids (List[str]): Nonempty list of vector store identifiers.
+			prompt (str): User instructions for the selected documents.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			max_num_results (int): Result count from 1 to 50. Defaults to 10.
+			instructions (str): Developer instructions for the answer. Defaults to None.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			str | None: Grounded answer when available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.client = OpenAI( api_key=self.api_key )
-			clean_store_ids = [
-					item.strip( ) for item in store_ids
-					if isinstance( item, str ) and item.strip( )
-			]
-			
-			throw_if( 'store_ids', clean_store_ids )
+			throw_if( 'store_ids', store_ids )
 			throw_if( 'prompt', prompt )
-			
-			model_value = model if isinstance( model, str ) and model.strip( ) else 'gpt-4o-mini'
-			
-			input_items: List[ Dict[ str, Any ] ]=[ ]
-			if isinstance( instructions, str ) and instructions.strip( ):
-				input_items.append(
-					{
-							'role': 'developer',
-							'content': [
-									{
-											'type': 'input_text',
-											'text': instructions.strip( ),
-									}, ],
-					} )
-			
-			input_items.append(
-				{
-						'role': 'user',
-						'content': [
-								{
-										'type': 'input_text',
-										'text': prompt.strip( ),
-								}, ],
-				} )
-			
-			self.request = {
-					'model': model_value,
-					'input': input_items,
-					'tools': [
-							{
-									'type': 'file_search',
-									'vector_store_ids': clean_store_ids,
-									'max_num_results': self.validate_max_num_results(
-										max_num_results ),
-							}, ],
-			}
-			
-			self.response = self.client.responses.create( **self.request )
-			self.output_text = getattr( self.response, 'output_text', None )
-			
-			if self.output_text:
-				return self.output_text
-			
-			return str( self.response )
+			throw_if( 'model', model )
+			if not isinstance( store_ids, list ) or not isinstance( prompt, str ):
+				raise TypeError( 'Expected a list of vector stores and a text prompt.' )
+			if not isinstance( model, str ) or model != model.strip( ) or model in self.retired_models:
+				raise ValueError( 'Select a current Responses model.' )
+			if instructions is not None and not isinstance( instructions, str ):
+				raise TypeError( 'instructions must be text.' )
+			self.model = model
+			self.prompt = prompt
+			self.instructions = instructions
+			self.output_text = None
+			self.search_results = [ ]
+			self.request = { 'model': self.model, 'input': self.prompt, 'tool_choice': 'required',
+				'include': [ 'file_search_call.results' ],
+				'tools': [ { 'type': 'file_search', 'vector_store_ids': [ self.validate_store_id( item ) for item in store_ids ],
+					'max_num_results': self.validate_max_num_results( max_num_results ) } ] }
+			if self.instructions:
+				self.request[ 'instructions' ] = self.instructions
+			self.client = OpenAI( api_key=self.api_key )
+			self.complete_response( )
+			for item in self.response.output:
+				if item.type != 'file_search_call':
+					continue
+				if item.status != 'completed':
+					raise RuntimeError( f'File search ended with status {item.status}.' )
+				if item.results:
+					self.search_results.extend( result.model_dump( ) for result in item.results )
+			return self.get_output_text( )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'answer_with_file_search( self, store_ids: List[ str ], prompt: str )'
+			exception.method = 'answer_with_file_search( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
-	def survey( self, store_ids: List[ str ], prompt: str=None, model: str='gpt-4o-mini',
-			max_num_results: int=10, instructions: str=None ) -> str | None:
+	def survey( self, store_ids: List[ str ], prompt: str=None, model: str='gpt-5.4-mini', max_num_results: int=10, instructions: str=None ) -> str | None:
 		"""Survey.
-		
+
 		Purpose:
-			Collects metadata, previews, or file-search output for the VectorStores workflow and
-			returns a compact application-facing result.
-		
+			Summarize information retrieved from the specified stores.
+
 		Args:
-			store_ids (List[str]): Store ids value used by the operation.
-			prompt (str): Prompt value used by the operation.
-			model (str): Model value used by the operation.
-			max_num_results (int): Max num results value used by the operation.
-			instructions (str): Instructions value used by the operation.
-		
+			store_ids (List[str]): Nonempty list of vector store identifiers.
+			prompt (str): User instructions for the selected documents. Defaults to None.
+			model (str): Provider model identifier. Defaults to 'gpt-5.4-mini'.
+			max_num_results (int): Result count from 1 to 50. Defaults to 10.
+			instructions (str): Developer instructions for the answer. Defaults to None.
+
 		Returns:
-			Generated or extracted text when available.
-		
+			str | None: Summary when available.
+
 		Raises:
-			Error: Re-raised after the exception is wrapped and written to the application logger.
+			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			query = prompt if isinstance( prompt, str ) and prompt.strip( ) else \
-				'Summarize the most relevant information available in the selected vector stores.'
+			throw_if( 'store_ids', store_ids )
+			query = prompt if prompt is not None else 'Summarize the most relevant information available in the selected vector stores.'
 			
 			return self.answer_with_file_search(
 				store_ids=store_ids,
@@ -5901,7 +5524,7 @@ class VectorStores( GPT ):
 			exception = Error( e )
 			exception.module = 'gpt'
 			exception.cause = 'VectorStores'
-			exception.method = 'survey( self, store_ids: List[ str ], prompt: str=None )'
+			exception.method = 'survey( self, **args ) -> str | None'
 			Logger( ).write( exception )
 			raise exception
 	
@@ -5951,6 +5574,9 @@ class VectorStores( GPT ):
 				'normalize_file_batch',
 				'normalize_search_results',
 				'create',
+				'apply_file_options',
+				'apply_store_options',
+				'build_page',
 				'list_stores',
 				'retrieve',
 				'update',
