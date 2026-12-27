@@ -12011,13 +12011,13 @@ elif mode == 'Vector Stores':
 									exception.method = 'module'
 									Logger( ).write( exception )
 									pass
-					except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Attach file failed: {exc}' )
+						except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Attach file failed: {exc}' )
 			
 			with file_action_c2:
 				if st.button( 'List Files', key='list_vector_store_files',
@@ -12030,13 +12030,13 @@ elif mode == 'Vector Stores':
 								st.success( f'Listed {len( rows )} vector store file(s).' )
 							else:
 								st.info( 'No files are attached to this vector store.' )
-					except Exception as exc:
-						exception = Error( exc )
-						exception.module = 'app'
-						exception.cause = 'module'
-						exception.method = 'module'
-						Logger( ).write( exception )
-						st.error( f'List vector store files failed: {exc}' )
+						except Exception as exc:
+							exception = Error( exc )
+							exception.module = 'app'
+							exception.cause = 'module'
+							exception.method = 'module'
+							Logger( ).write( exception )
+							st.error( f'List vector store files failed: {exc}' )
 			
 			# ----- Select and Delete File ------
 			file_selection_c1, file_selection_c2 = st.columns( [ 0.5, 0.5 ] )
