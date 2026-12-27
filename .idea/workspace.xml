@@ -6,7 +6,9 @@
   <component name="ChangeListManager">
     <list default="true" id="8e57c923-6b4e-425a-893b-39775ed7a32c" name="Changes" comment="updates">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/gpt.py" beforeDir="false" afterPath="$PROJECT_DIR$/gpt.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/stores/sqlite/gipity.db" beforeDir="false" afterPath="$PROJECT_DIR$/stores/sqlite/gipity.db" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -176,23 +178,7 @@
       <workItem from="1787833831188" duration="266000" />
       <workItem from="1788086805453" duration="2276000" />
       <workItem from="1797183978658" duration="6528000" />
-      <workItem from="1798399545470" duration="1156000" />
-    </task>
-    <task id="LOCAL-00032" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781392268675</created>
-      <option name="number" value="00032" />
-      <option name="presentableId" value="LOCAL-00032" />
-      <option name="project" value="LOCAL" />
-      <updated>1781392268675</updated>
-    </task>
-    <task id="LOCAL-00033" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781392480139</created>
-      <option name="number" value="00033" />
-      <option name="presentableId" value="LOCAL-00033" />
-      <option name="project" value="LOCAL" />
-      <updated>1781392480139</updated>
+      <workItem from="1798399545470" duration="3219000" />
     </task>
     <task id="LOCAL-00034" summary="updates">
       <option name="closed" value="true" />
@@ -570,7 +556,23 @@
       <option name="project" value="LOCAL" />
       <updated>1798400661428</updated>
     </task>
-    <option name="localTasksCounter" value="81" />
+    <task id="LOCAL-00081" summary="updates">
+      <option name="closed" value="true" />
+      <created>1798400733557</created>
+      <option name="number" value="00081" />
+      <option name="presentableId" value="LOCAL-00081" />
+      <option name="project" value="LOCAL" />
+      <updated>1798400733560</updated>
+    </task>
+    <task id="LOCAL-00082" summary="updates">
+      <option name="closed" value="true" />
+      <created>1798400835087</created>
+      <option name="number" value="00082" />
+      <option name="presentableId" value="LOCAL-00082" />
+      <option name="project" value="LOCAL" />
+      <updated>1798400835087</updated>
+    </task>
+    <option name="localTasksCounter" value="83" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

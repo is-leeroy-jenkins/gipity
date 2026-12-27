@@ -1394,10 +1394,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'vivid',
-				'natural',
-		]
+		return [ 'vivid', 'natural', ]
 	
 	@property
 	def model_options( self ) -> List[ str ] | None:
@@ -1481,7 +1478,8 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [ 'message.input_image.image_url', 'reasoning.encrypted_content', 'message.output_text.logprobs' ]
+		return [ 'message.input_image.image_url', 'reasoning.encrypted_content',
+			'message.output_text.logprobs' ]
 	
 	@property
 	def tool_options( self ) -> List[ str ] | None:
@@ -2287,7 +2285,12 @@ class Transcription( GPT ):
 	include: Optional[ List[ str ] ]
 	normalized_result: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, model: str='gpt-transcribe', temperature: float = None, prompt: str=None, number: int=None, top_p: float = None, frequency: float = None, presence: float = None, max_tokens: int=None, stream: bool = None, store: bool = None, language: str=None, instruct: str=None, format: str=None, background: bool = None, messages: List[ Dict[ str, str ] ]=None, stops: List[ str ]=None, include: List[ str ]=None ) -> None:
+	def __init__( self, model: str='gpt-transcribe', temperature: float=None,
+		prompt: str=None, number: int=None, top_p: float=None,
+		frequency: float=None, presence: float = None, max_tokens: int=None,
+		stream: bool=None, store: bool=None, language: str=None, instruct: str=None,
+		format: str=None, background: bool=None, messages: List[ Dict[ str, str ] ]=None,
+		stops: List[ str ]=None, include: List[ str ]=None ) -> None:
 		"""Initialize instance.
 
 		Purpose:
@@ -2536,7 +2539,9 @@ class Transcription( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def transcribe( self, path: str, model: str='gpt-transcribe', language: str=None, prompt: str=None, format: str=None, temperature: float = None, include: List[ str ]=None ) -> str | None:
+	def transcribe( self, path: str, model: str='gpt-transcribe', language: str=None,
+		prompt: str=None, format: str=None, temperature: float = None,
+		include: List[ str ]=None ) -> str | None:
 		"""Transcribe.
 
 		Purpose:
@@ -2560,7 +2565,8 @@ class Transcription( GPT ):
 		try:
 			throw_if( 'path', path )
 			throw_if( 'model', model )
-			if not isinstance( path, str ) or not isinstance( model, str ) or model not in self.response_format_options:
+			if not isinstance( path, str ) or not isinstance( model, str ) or \
+					model not in self.response_format_options:
 				raise ValueError( 'Expected an audio path and a supported transcription model.' )
 			if format is not None and format not in self.response_format_options[ model ]:
 				raise ValueError( f'Unsupported transcription format for {model}.' )
@@ -2569,11 +2575,13 @@ class Transcription( GPT ):
 					raise TypeError( 'Expected a language code.' )
 				lengths = ( 2, 3 ) if model == 'gpt-transcribe' else ( 2, )
 				regional = model == 'gpt-transcribe' and language in ( 'zh-cn', 'zh-hk', 'zh-tw' )
-				if not regional and not ( len( language ) in lengths and language.isascii( ) and language.isalpha( ) and language.islower( ) ):
+				if not regional and not ( len( language ) in lengths and language.isascii( ) \
+				                          and language.isalpha( ) and language.islower( ) ):
 					raise ValueError( 'Invalid transcription language code.' )
 			if model == 'gpt-4o-transcribe-diarize' and prompt:
 				raise ValueError( 'Diarization does not support prompts.' )
-			if temperature is not None and ( type( temperature ) not in ( int, float ) or not 0 <= temperature <= 1 ):
+			if temperature is not None and ( type( temperature ) not in ( int, float ) \
+			                                 or not 0 <= temperature <= 1 ):
 				raise ValueError( 'Audio temperature must be between 0 and 1.' )
 			if prompt is not None and not isinstance( prompt, str ):
 				raise TypeError( 'Audio prompt must be text.' )
@@ -2606,7 +2614,8 @@ class Transcription( GPT ):
 				self.request[ 'temperature' ] = self.temperature
 			self.client = OpenAI( api_key=self.api_key )
 			with open( self.audio_file, 'rb' ) as source:
-				self.response = self.client.audio.transcriptions.create( file=source, **self.request )
+				self.response = self.client.audio.transcriptions.create(
+					file=source, **self.request )
 			self.normalized_result = self.normalize_response( self.response )
 			self.transcript = self.normalized_result.get( 'text' )
 			return self.transcript
@@ -2684,7 +2693,10 @@ class Translation( GPT ):
 	response_format: Optional[ str ]
 	normalized_result: Optional[ Dict[ str, Any ] ]
 	
-	def __init__( self, model: str='whisper-1', temperature: float = None, top_p: float = None, frequency: float = None, presence: float = None, max_tokens: int=None, store: bool = None, stream: bool = None, instruct: str=None, audio_file: str=None, format: str=None, language: str=None ) -> None:
+	def __init__( self, model: str='whisper-1', temperature: float=None,
+		top_p: float=None, frequency: float=None, presence: float=None,
+		max_tokens: int=None, store: bool=None, stream: bool=None, instruct: str=None,
+		audio_file: str=None, format: str=None, language: str=None ) -> None:
 		"""Initialize instance.
 
 		Purpose:
@@ -2824,7 +2836,8 @@ class Translation( GPT ):
 		if path.suffix.lower( ) == '.wav':
 			try:
 				with wave.open( self.audio_file, 'rb' ) as source:
-					if source.getnchannels( ) == 1 and source.getsampwidth( ) == 2 and source.getframerate( ) == 24000:
+					if source.getnchannels( ) == 1 and source.getsampwidth( ) == 2 \
+							and source.getframerate( ) == 24000:
 						return source.readframes( source.getnframes( ) )
 			except wave.Error:
 				if not encoder:
@@ -2876,7 +2889,8 @@ class Translation( GPT ):
 			raise RuntimeError( 'No audio samples were decoded.' )
 		self.request = { 'audio': { 'output': { 'language': self.target_language } } }
 		with ThreadPoolExecutor( max_workers=1 ) as listener:
-			with self.client.realtime.translations.connect( model=self.model, max_retries=0 ) as connection:
+			with self.client.realtime.translations.connect( model=self.model,
+					max_retries=0 ) as connection:
 				self.connection = connection
 				connection.session.update( session=self.request )
 				for event in connection:
@@ -2893,7 +2907,8 @@ class Translation( GPT ):
 						transcript.result( )
 						raise RuntimeError( 'Translation closed before the end of the recording.' )
 					chunk = audio[ offset:offset + 4800 ]
-					connection.session.input_audio_buffer.append( audio=base64.b64encode( chunk ).decode( 'ascii' ) )
+					connection.session.input_audio_buffer.append(
+						audio=base64.b64encode( chunk ).decode( 'ascii' ) )
 					time.sleep( max( 0, start + ( offset + len( chunk ) ) / 48000 - time.monotonic( ) ) )
 				connection.session.close( )
 				return { 'text': transcript.result( timeout=60 ), 'language': self.target_language }
@@ -2916,7 +2931,8 @@ class Translation( GPT ):
 		try:
 			throw_if( 'response', response )
 			if isinstance( response, str ):
-				return { 'text': response, 'segments': [ ], 'language': None, 'duration': None, 'raw': response }
+				return { 'text': response, 'segments': [ ], 'language': None,
+					'duration': None, 'raw': response }
 			raw = response if isinstance( response, dict ) else response.model_dump( )
 			segments = raw.get( 'segments' ) or [ ]
 			text = raw.get( 'text' )
@@ -2932,7 +2948,8 @@ class Translation( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def translate( self, filepath: str, model: str='whisper-1', prompt: str=None, format: str=None, temperature: float = None, language: str=None ) -> str | None:
+	def translate( self, filepath: str, model: str='whisper-1', prompt: str=None, format: str=None,
+		temperature: float=None, language: str=None ) -> str | None:
 		"""Translate.
 
 		Purpose:
