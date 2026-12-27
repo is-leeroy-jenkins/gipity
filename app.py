@@ -8630,10 +8630,10 @@ def render_audio_segments( result: Dict[ str, Any ] | None ) -> None:
 		if not isinstance( segment, dict ):
 			continue
 		rows.append( { 'Index': index,
-		               'Speaker': segment.get( 'speaker' ) or segment.get( 'speaker_id' ) or '',
-		               'Start': segment.get( 'start' ) or segment.get( 'start_time' ) or '',
-		               'End': segment.get( 'end' ) or segment.get( 'end_time' ) or '',
-		               'Text': segment.get( 'text' ) or '' } )
+			'Speaker': segment.get( 'speaker' ) or segment.get( 'speaker_id' ) or '',
+			'Start': segment.get( 'start' ) or segment.get( 'start_time' ) or '',
+			'End': segment.get( 'end' ) or segment.get( 'end_time' ) or '',
+			'Text': segment.get( 'text' ) or '' } )
 	if len( rows ) == 0:
 		return
 	df_segments = pd.DataFrame( rows )
