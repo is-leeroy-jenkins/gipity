@@ -6109,9 +6109,7 @@ def initialize_database( ) -> None:
 								prompt_id = candidate_id
 								break
 						
-						title = str( record.get( 'Title',
-							record.get( 'Caption', record.get( 'Name', '' ) ) ) or '' ).strip( )[
-							:80 ]
+						title = str( record.get( 'Title' ).strip( )[ :80 ] )
 						
 						name = str( record.get( 'Name', '' ) or '' ).strip( )[ :80 ]
 						
@@ -12308,7 +12306,7 @@ elif mode == 'Prompt Engineering':
 		for r in rows:
 			table_rows.append(
 				{ 'Selected': r[ 0 ] == st.session_state.pe_selected_id, 'PromptsId': r[ 0 ],
-					'Caption': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ], 'Version': r[ 4 ],
+					'Title': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ], 'Version': r[ 4 ],
 					'ID': r[ 5 ] } )
 		edited = st.data_editor( table_rows, hide_index=True, use_container_width=True,
 			key='prompt_table' )

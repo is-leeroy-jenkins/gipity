@@ -5,8 +5,8 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="8e57c923-6b4e-425a-893b-39775ed7a32c" name="Changes" comment="updates">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/stores/sqlite/gipity.db" beforeDir="false" afterPath="$PROJECT_DIR$/stores/sqlite/gipity.db" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -177,15 +177,7 @@
       <workItem from="1787833831188" duration="266000" />
       <workItem from="1788086805453" duration="2276000" />
       <workItem from="1797183978658" duration="6528000" />
-      <workItem from="1798399545470" duration="7926000" />
-    </task>
-    <task id="LOCAL-00036" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781394374663</created>
-      <option name="number" value="00036" />
-      <option name="presentableId" value="LOCAL-00036" />
-      <option name="project" value="LOCAL" />
-      <updated>1781394374663</updated>
+      <workItem from="1798399545470" duration="8128000" />
     </task>
     <task id="LOCAL-00037" summary="updates">
       <option name="closed" value="true" />
@@ -571,7 +563,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798407336430</updated>
     </task>
-    <option name="localTasksCounter" value="85" />
+    <task id="LOCAL-00085" summary="updates">
+      <option name="closed" value="true" />
+      <created>1798410039193</created>
+      <option name="number" value="00085" />
+      <option name="presentableId" value="LOCAL-00085" />
+      <option name="project" value="LOCAL" />
+      <updated>1798410039193</updated>
+    </task>
+    <option name="localTasksCounter" value="86" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
