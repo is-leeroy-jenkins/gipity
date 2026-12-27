@@ -1829,7 +1829,9 @@ class Images( GPT ):
 			throw_if( 'model', model )
 			if not isinstance( text, str ) or not isinstance( path, str ) or not isinstance( model, str ):
 				raise TypeError( 'text, path and model must be strings.' )
-			if include is not None and ( not isinstance( include, list ) or any( item not in self.include_options for item in include ) ):
+			if include is not None and \
+					( not isinstance( include, list ) or \
+					  any( item not in self.include_options for item in include ) ):
 				raise ValueError( 'Unsupported image analysis include value.' )
 			self.response = None
 			self.output_text = None
@@ -1899,13 +1901,6 @@ class Images( GPT ):
 		try:
 			throw_if( 'prompt', prompt )
 			throw_if( 'path', path )
-			throw_if( 'model', model )
-			throw_if( 'size', size )
-			throw_if( 'quality', quality )
-			throw_if( 'fmt', fmt )
-			
-			if not isinstance( path, str ):
-				raise TypeError( 'path must be a string.' )
 			self.prompt = prompt
 			self.input_text = self.prompt
 			self.file_path = path
