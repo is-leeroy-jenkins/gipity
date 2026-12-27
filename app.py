@@ -11571,19 +11571,27 @@ elif mode == 'Vector Stores':
 						key='stores_expires_days',
 						help='Optional expiration days. Zero omits expires_after.' )
 				
-				# ----- Description -----
-				st.text_area( label='Store Description', key='stores_description',
-					value=st.session_state.get( 'stores_description', '' ), height=80,
-					width='stretch', help='Optional vector store description.',
-					placeholder='Optional description' )
-				
-				# ----- Metadata -----
-				st.text_area( label='Store Metadata JSON', key='stores_metadata',
-					value=st.session_state.get( 'stores_metadata', '' ), height=100,
-					width='stretch', help='Optional JSON object used as vector store metadata.',
-					placeholder='{ "project": "example" }' )
+				# ----- Description and Metadata ------
+				store_detail_c1, store_detail_c2 = st.columns( [ 0.5, 0.5 ],
+					border=True, gap='xxsmall' )
+				with store_detail_c1:
+					st.text_area( label='Store Description', key='stores_description',
+						value=st.session_state.get( 'stores_description', '' ), height=80,
+						width='stretch', help='Optional vector store description.',
+						placeholder='Optional description' )
+				with store_detail_c2:
+					st.text_area( label='Store Metadata JSON', key='stores_metadata',
+						value=st.session_state.get( 'stores_metadata', '' ), height=100,
+						width='stretch',
+						help='Optional JSON object used as vector store metadata.',
+						placeholder='{ "project": "example" }' )
+				st.button( 'Reset Store Controls', key='reset_stores_store_controls',
+					width=200, on_click=st.session_state.update,
+					args=( { 'stores_name': '', 'stores_model': '',
+						'stores_expires_anchor': 'last_active_at', 'stores_expires_days': 0,
+						'stores_description': '', 'stores_metadata': '' }, ) )
 			
-			# ----- Chunk Controls ------
+						# ----- Chunk Controls ------
 			with st.expander( label='Chunking Controls', icon='🧩', expanded=False, width='stretch' ):
 				chunk_c1, chunk_c2, chunk_c3 = st.columns( [ 0.34, 0.33, 0.33 ], border=True,
 					gap='xxsmall' )
@@ -11646,8 +11654,14 @@ elif mode == 'Vector Stores':
 						help='Static chunking overlap in tokens. Cannot exceed half the chunk '
 						     'size.' )
 			
-			# ----- File Controles ------
-			with st.expander( label='File Controls', icon='📎', expanded=False, width='stretch' ):
+				st.button( 'Reset Chunking Controls', key='reset_stores_chunking_controls',
+					width=200, on_click=st.session_state.update,
+					args=( { 'stores_chunking_strategy': 'auto', 'stores_chunk_size': 800,
+						'stores_chunk_overlap': 400 }, ) )
+			
+			# ----- File Controls ------
+			with st.expander( label='File Controls', icon='📎', expanded=False,
+					width='stretch' ):
 				file_c1, file_c2 = st.columns( [ 0.5, 0.5 ], border=True, gap='xxsmall' )
 				
 				# ----- ID ------
@@ -11666,23 +11680,30 @@ elif mode == 'Vector Stores':
 						     'workflows.',
 						width='stretch', placeholder='file-..., file-...' )
 				
-				# ----- Attributes ------
-				st.text_area( label='File Attributes JSON', key='stores_file_attributes',
-					value=st.session_state.get( 'stores_file_attributes', '' ), height=90,
-					width='stretch',
-					help='Optional JSON object used as vector store file attributes.',
-					placeholder='{ "source": "manual-upload" }' )
-				
-				# ----- Batches -----
-				st.text_input( label='Batch ID', key='stores_batch_id',
-					value=st.session_state.get( 'stores_batch_id', '' ),
-					help='Vector store file batch ID used for retrieve/cancel workflows.',
-					width='stretch', placeholder='vsfb_...' )
-			
-			# ----- Search Controls ------
-			with st.expander( label='Search Controls', icon='🔎', expanded=False, width='stretch' ):
-				search_c1, search_c2, search_c3, search_c4 = st.columns( [ 0.4, 0.2, 0.2, 0.2 ],
+				# ----- Attributes and Batch ID ------
+				file_detail_c1, file_detail_c2 = st.columns( [ 0.5, 0.5 ],
 					border=True, gap='xxsmall' )
+				with file_detail_c1:
+					st.text_area( label='File Attributes JSON', key='stores_file_attributes',
+						value=st.session_state.get( 'stores_file_attributes', '' ), height=90,
+						width='stretch',
+						help='Optional JSON object used as vector store file attributes.',
+						placeholder='{ "source": "manual-upload" }' )
+				with file_detail_c2:
+					st.text_input( label='Batch ID', key='stores_batch_id',
+						value=st.session_state.get( 'stores_batch_id', '' ),
+						help='Vector store file batch ID used for retrieve/cancel workflows.',
+						width='stretch', placeholder='vsfb_...' )
+				st.button( 'Reset File Controls', key='reset_stores_file_controls',
+					width=200, on_click=st.session_state.update,
+					args=( { 'stores_file_id': '', 'stores_file_ids': '',
+						'stores_file_attributes': '', 'stores_batch_id': '' }, ) )
+			
+						# ----- Search Controls ------
+			with st.expander( label='Search Controls', icon='🔎', expanded=False,
+					width='stretch' ):
+				search_c1, search_c2, search_c3, search_c4, search_c5 = st.columns(
+					[ 0.36, 0.16, 0.16, 0.16, 0.16 ], border=True, gap='xxsmall' )
 				
 				# ----- Query ------
 				with search_c1:
@@ -11691,7 +11712,7 @@ elif mode == 'Vector Stores':
 						help='Native vector store search query.', width='stretch',
 						placeholder='Enter search query' )
 				
-				# ----- Max Results------
+				# ----- Max Results ------
 				with search_c2:
 					st.slider( label='Max Results', min_value=1, max_value=50, step=1,
 						key='stores_max_results',
@@ -11706,57 +11727,78 @@ elif mode == 'Vector Stores':
 						help='Native vector store search ranker.', index=ranker_options.index(
 							st.session_state.get( 'stores_ranker',
 								'auto' ) ) if st.session_state.get(
-							'stores_ranker' ) in ranker_options else None, placeholder='Options' )
+							'stores_ranker' ) in ranker_options else None,
+						placeholder='Options' )
 				
 				# ----- Threshold ------
 				with search_c4:
-					st.slider( label='Score Threshold', min_value=0.0, max_value=1.0, step=0.01,
-						key='stores_score_threshold',
+					st.slider( label='Score Threshold', min_value=0.0, max_value=1.0,
+						step=0.01, key='stores_score_threshold',
 						help='Optional native search score threshold.' )
-					
+				
+				# ----- Query Rewrite ------
+				with search_c5:
 					st.toggle( label='Rewrite Query', key='stores_rewrite_query',
 						help='Optional native vector store query rewriting.' )
+				
+				st.button( 'Reset Search Controls', key='reset_stores_search_controls',
+					width=200, on_click=st.session_state.update,
+					args=( { 'stores_search_query': '', 'stores_max_results': 10,
+						'stores_ranker': 'auto', 'stores_score_threshold': 0.0,
+						'stores_rewrite_query': False }, ) )
 			
-			# ----- Current Store ------
-			with st.expander( label='Current Store', icon='🎯', expanded=False, width='stretch' ):
+						# ----- Current Store ------
+			with st.expander( label='Current Store', icon='🎯', expanded=False,
+					width='stretch' ):
+				current_c1, current_c2, current_c3 = st.columns(
+					[ 0.34, 0.33, 0.33 ], border=True, gap='xxsmall' )
 				store_rows = st.session_state.get( 'stores_table', [ ] )
 				store_options = build_vector_store_selection_options( store_rows )
 				store_labels = [ '' ] + list( store_options.keys( ) )
 				if st.session_state.get( 'stores_selected_label' ) not in store_labels:
 					st.session_state[ 'stores_selected_label' ] = ''
 				
-				selected_label = st.selectbox( label='Selected Vector Store', options=store_labels,
-					key='stores_selected_label', help='Select a vector store',
-					index=store_labels.index( st.session_state.get( 'stores_selected_label',
-						'' ) ) if st.session_state.get(
-						'stores_selected_label' ) in store_labels else None,
-					placeholder='Options' )
+				with current_c1:
+					selected_label = st.selectbox( label='Selected Vector Store',
+						options=store_labels, key='stores_selected_label',
+						help='Select a vector store',
+						index=store_labels.index( st.session_state.get(
+							'stores_selected_label', '' ) ) if st.session_state.get(
+							'stores_selected_label' ) in store_labels else None,
+						placeholder='Options' )
+					selected_from_table = get_selected_vector_store_id(
+						selected_label=selected_label, options=store_options )
+					manual_id = st.session_state.get( 'stores_manual_id', '' )
+					selected_store_id = selected_from_table or (
+						manual_id.strip( ) if isinstance( manual_id,
+							str ) and manual_id.strip( ) else
+						st.session_state.get( 'stores_id', '' ) )
+					if selected_store_id:
+						st.caption( f'Selected Vector Store ID: `{selected_store_id}`' )
+					else:
+						st.caption( 'No vector store selected.' )
 				
-				selected_from_table = get_selected_vector_store_id( selected_label=selected_label,
-					options=store_options )
+				with current_c2:
+					st.text_input( label='Manual Vector Store ID', key='stores_manual_id',
+						value=st.session_state.get( 'stores_manual_id', '' ),
+						help='Optional direct vector store ID. Use this if the store is not in '
+						     'the current table.',
+						width='stretch', placeholder='vs_...' )
 				
-				manual_id = st.session_state.get( 'stores_manual_id', '' )
-				selected_store_id = selected_from_table or (
-					manual_id.strip( ) if isinstance( manual_id,
-						str ) and manual_id.strip( ) else st.session_state.get( 'stores_id', '' ))
+				with current_c3:
+					st.text_input( label='Resolved Store ID',
+						value=selected_store_id or '', disabled=True,
+						key='stores_selected_id_display',
+						help='Resolved vector store ID used by store, file, batch, search, and '
+						     'answer actions.',
+						width='stretch' )
 				
-				st.text_input( label='Manual Vector Store ID', key='stores_manual_id',
-					value=st.session_state.get( 'stores_manual_id', '' ),
-					help='Optional direct vector store ID. Use this if the store is not in the '
-					     'current table.',
-					width='stretch', placeholder='vs_...' )
-				if selected_store_id:
-					st.caption( f'Selected Vector Store ID: `{selected_store_id}`' )
-				else:
-					st.caption( 'No vector store selected.' )
-				
-				st.text_input( label='Resolved Store ID', value=selected_store_id or '',
-					disabled=True, key='stores_selected_id_display',
-					help='Resolved vector store ID used by store, file, batch, search, and answer '
-					     'actions.',
-					width='stretch' )
+				st.button( 'Reset Current Store', key='reset_stores_current_store',
+					width=200, on_click=st.session_state.update,
+					args=( { 'stores_selected_label': '', 'stores_manual_id': '',
+						'stores_id': '' }, ) )
 		
-		# ------------------------------------------------------------------
+				# ------------------------------------------------------------------
 		# Expander - System Instructions
 		# ------------------------------------------------------------------
 		render_system_prompt_expander( state_prefix='stores',
