@@ -12292,7 +12292,7 @@ elif mode == 'Prompt Engineering':
 			s = f'%{st.session_state.pe_search}%'
 			params.extend( [ s, s ] )
 		offset = (st.session_state.pe_page - 1) * PAGE_SIZE
-		query = (f'\n\t        SELECT PromptsId, Title, Name, Text, Version, ID\n\t        FROM '
+		query = (f'\n\t        SELECT PromptsId, Title, Name, Text  \n\t FROM '
 		         f'{TABLE}\n\t        {where}\n\t        '
 		         f'ORDER BY {st.session_state.pe_sort_col} {st.session_state.pe_sort_dir}\n\t        '
 		         f'LIMIT {PAGE_SIZE} OFFSET '
@@ -12305,8 +12305,7 @@ elif mode == 'Prompt Engineering':
 		table_rows = [ ]
 		for r in rows:
 			table_rows.append( { 'Selected': r[ 0 ] == st.session_state.pe_selected_id, 'PromptsId': r[ 0 ],
-					'Title': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ], 'Version': r[ 4 ],
-					'ID': r[ 5 ] } )
+					'Title': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ]  } )
 		edited = st.data_editor( table_rows, hide_index=True, use_container_width=True,
 			key='prompt_table' )
 		selected = [ r for r in edited if isinstance( r, dict ) and r.get( 'Selected' ) ]
@@ -12334,7 +12333,7 @@ elif mode == 'Prompt Engineering':
 				disabled=True )
 			st.text_input( 'Name', key='pe_name' )
 			st.text_area( 'Text', key='pe_text', height=260 )
-			st.text_input( 'Version', key='pe_version' )
+			st.text_input( 'Title', key='pe_version' )
 			c1, c2, c3 = st.columns( 3 )
 			with c1:
 				if st.button(
@@ -12344,7 +12343,7 @@ elif mode == 'Prompt Engineering':
 						if st.session_state.pe_selected_id:
 							conn.execute(
 								f'\n\t                            UPDATE {TABLE}\n\t               '
-								f'             SET Caption=?, Name=?, Text=?, Version=?, ID=?\n\t  '
+								f'             SET Caption=?, Name=?, Text=?, Title=?, ID=?\n\t  '
 								f'                          WHERE PromptsId=?\n\t                  '
 								f'          ',
 								(st.session_state.pe_caption, st.session_state.pe_name,
@@ -12353,7 +12352,7 @@ elif mode == 'Prompt Engineering':
 						else:
 							conn.execute(
 								f'\n\t                            INSERT INTO {TABLE} (Caption, '
-								f'Name, Text, Version, ID)\n\t                            VALUES ('
+								f'Name, Text, ID)\n\t                            VALUES ('
 								f'?, ?, ?, ? , ?)\n\t                            ',
 								(st.session_state.pe_caption, st.session_state.pe_name,
 									st.session_state.pe_text, st.session_state.pe_version,
