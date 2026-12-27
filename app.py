@@ -6023,7 +6023,7 @@ def initialize_database( ) -> None:
                                                   AND "name" = 'Prompts';
 			                                    ''' ).fetchone( ) is not None
 			
-			required_columns: List[ str ] = [ 'ID', 'Title', 'Name', 'Category', 'Text', ]
+			required_columns: List[ str ] = [ 'PromptsId', 'Title', 'Name', 'Category', 'Text', ]
 			
 			# ------------------------------------------------------------------
 			# Create New Prompts Table
@@ -6032,12 +6032,12 @@ def initialize_database( ) -> None:
 				conn.execute( '''
                               CREATE TABLE "Prompts"
                               (
-                                  "ID"       INTEGER NOT NULL UNIQUE,
+                                  "PromptsId"       INTEGER NOT NULL UNIQUE,
                                   "Title"    TEXT(80),
                                   "Name"     TEXT(80),
                                   "Category" TEXT(80),
                                   "Text"     TEXT(2040),
-                                  PRIMARY KEY ("ID" AUTOINCREMENT)
+                                  PRIMARY KEY ("PromptsId" AUTOINCREMENT)
                               );
 				              ''' )
 			
@@ -6073,12 +6073,12 @@ def initialize_database( ) -> None:
 					conn.execute( '''
                                   CREATE TABLE "Prompts__Migration"
                                   (
-                                      "ID"       INTEGER NOT NULL UNIQUE,
+                                      "PromptsId"       INTEGER NOT NULL UNIQUE,
                                       "Title"    TEXT(80),
                                       "Name"     TEXT(80),
                                       "Category" TEXT(80),
                                       "Text"     TEXT(2040),
-                                      PRIMARY KEY ("ID" AUTOINCREMENT)
+                                      PRIMARY KEY ("PromptsId" AUTOINCREMENT)
                                   );
 					              ''' )
 					
@@ -6133,7 +6133,7 @@ def initialize_database( ) -> None:
 							conn.execute( '''
 								INSERT OR REPLACE INTO "Prompts__Migration"
 								(
-									"ID",
+									"PromptsId",
 									"Title",
 									"Name",
 									"Category",
@@ -8923,24 +8923,28 @@ with st.sidebar:
 		if openai_key:
 			st.session_state.openai_api_key = openai_key
 			os.environ[ 'OPENAI_API_KEY' ] = openai_key
+		
 		google_key = st.text_input( 'Google API Key', type='password',
 			value=st.session_state.google_api_key or '',
 			help='Overrides GOOGLE_API_KEY from config.md for this session only.' )
 		if google_key:
 			st.session_state.google_api_key = google_key
 			os.environ[ 'GOOGLE_API_KEY' ] = google_key
+		
 		googlemaps_key = st.text_input( 'Google Maps API Key', type='password',
 			value=st.session_state.googlemaps_api_key or '',
 			help='Overrides GOOGLEMAPS_API_KEY from config.md for this session only.' )
 		if googlemaps_key:
 			st.session_state.googlemaps_api_key = googlemaps_key
 			os.environ[ 'GOOGLEMAPS_API_KEY' ] = googlemaps_key
+		
 		geocoding_key = st.text_input( 'Geocoding API Key', type='password',
 			value=st.session_state.geocoding_api_key or '',
 			help='Overrides GEOCODING_API_KEY from config.md for this session only.' )
 		if geocoding_key:
 			st.session_state.geocoding_api_key = geocoding_key
 			os.environ[ 'GEOCODING_API_KEY' ] = geocoding_key
+		
 		google_cse_id = st.text_input( 'Google Custom Search ID', type='password',
 			value=st.session_state.google_cse_id or '',
 			help='Overrides GOOGLE_CSE_ID from config.md for this session only.' )
@@ -9085,7 +9089,7 @@ if mode == 'Text':
 					text_frequency = st.session_state[ 'text_frequency_penalty' ]
 					
 				# ---------- Reset Button ------------
-				st.button( label='Reset', key='reset_text_model', width='stretch',
+				st.button( label='Reset', key='reset_text_model', width=200,
 					on_click=reset_text_llm_controls, icon='🔄' )
 			
 			# --------- Tool Settings --------------
@@ -9152,7 +9156,7 @@ if mode == 'Text':
 					st.session_state[ 'text_domains' ] = text_domains
 				
 				# ---------- Reset ------------
-				st.button( label='Reset', key='reset_text_tools', width='stretch',
+				st.button( label='Reset', key='reset_text_tools', width=200,
 					on_click=reset_text_tool_controls, icon='🔄' )
 			
 			# ---------- Response Settings ------------
@@ -9165,7 +9169,7 @@ if mode == 'Text':
 					input_mode_options = [ '', 'conversation', 'single_turn' ]
 					set_text_input = st.selectbox( label='Input Mode', options=input_mode_options,
 						key='text_input',
-						help='Optional. Controls whether prior chat messages are sent back to the Responses API as context.',
+						help='Optional. Controls whether prior chat messages are sent back.',
 						placeholder='Options' )
 					text_input = st.session_state.get( 'text_input', '' )
 				
@@ -9223,7 +9227,7 @@ if mode == 'Text':
 					text_conversation_id = st.session_state.get( 'text_conversation_id', '' )
 				
 				# --------- Reset Controls ------------------
-				st.button( label='Reset', key='reset_text_response', width='stretch',
+				st.button( label='Reset', key='reset_text_response', width=200,
 					on_click=reset_text_response_controls, icon='🔄' )
 			
 			# ---------- Structured Output ------------
@@ -9246,7 +9250,7 @@ if mode == 'Text':
 				with struct1_c2:
 					set_text_json_schema = st.text_area( label='JSON Schema', height=80,
 						width='stretch', key='text_json_schema',
-						help='Used only when Response Format is json_schema. Enter the JSON Schema object, not a Python dictionary.',
+						help='Used only when Response Format is json_schema',
 						placeholder='{ "type": "object", "properties": { ... }, "required": [ ... ] }' )
 					text_json_schema = st.session_state.get( 'text_json_schema', '' )
 				
@@ -9259,7 +9263,7 @@ if mode == 'Text':
 						True )
 				
 				# --------- Reset Controls ------------------
-				st.button( label='Reset', key='reset_text_structured_output', width='stretch',
+				st.button( label='Reset', key='reset_text_structured_output', width=200,
 					on_click=reset_text_structured_output_controls, icon='🔄' )
 		
 		# ------------------------------------------------------------------
@@ -9292,6 +9296,7 @@ if mode == 'Text':
 				with st.chat_message( 'user', avatar='' ):
 					st.markdown( prompt )
 				
+				# ------ Chat Messages -----
 				with st.chat_message( 'assistant', avatar=cfg.GIPITY ):
 					with st.spinner( 'Thinking…' ):
 						response_text = None
@@ -9299,26 +9304,33 @@ if mode == 'Text':
 						try:
 							vector_store_ids = parse_text_vector_store_ids(
 								st.session_state.get( 'text_vector_store_ids', '' ) )
+							
 							text_tools = build_text_tools(
 								selected_tools=st.session_state.get( 'text_tools', [ ] ),
 								vector_store_ids=vector_store_ids )
+							
 							text_include = build_text_include(
 								selected_include=st.session_state.get( 'text_include', [ ] ),
 								selected_tools=text_tools )
+							
 							text_tool_choice = build_text_tool_choice(
 								tool_choice=st.session_state.get( 'text_tool_choice' ),
 								selected_tools=text_tools )
+							
 							text_format = build_text_response_format(
 								response_format=st.session_state.get( 'text_response_format' ),
 								schema_name=st.session_state.get( 'text_json_schema_name' ),
 								schema_text=st.session_state.get( 'text_json_schema' ),
 								strict=st.session_state.get( 'text_json_schema_strict', True ) )
+							
 							text_previous_id = get_text_previous_response_id(
 								input_mode=st.session_state.get( 'text_input' ),
 								previous_id=st.session_state.get( 'text_previous_response_id' ) )
+							
 							text_conversation_id = get_text_conversation_id(
 								input_mode=st.session_state.get( 'text_input' ),
 								conversation_id=st.session_state.get( 'text_conversation_id' ) )
+							
 							if text_conversation_id:
 								text_context = [ ]
 							elif st.session_state.get( 'text_input' ) != 'single_turn':
@@ -9332,6 +9344,8 @@ if mode == 'Text':
 								st.session_state.get( 'text_stream' ) )
 							text_background_value = get_text_background_value(
 								st.session_state.get( 'text_background' ) )
+							
+							# ----- Response -----
 							response_text = text.generate_text( prompt=prompt,
 								model=selected_text_model.strip( ),
 								temperature=st.session_state.get( 'text_temperature' ),
@@ -9365,6 +9379,7 @@ if mode == 'Text':
 							st.error( f'Generation Failed: {err.info}' )
 							response_text = None
 							response_obj = getattr( text, 'response', None )
+						
 						if response_text is not None and str( response_text ).strip( ):
 							st.markdown( response_text )
 							st.session_state.text_messages.append(
@@ -9475,7 +9490,7 @@ elif mode == 'Images':
 						help='Number of images to request.', key='image_number' )
 				
 				# ------ Reset Controls ------
-				st.button( label='Reset', key='reset_image_llm', width='stretch',
+				st.button( label='Reset', key='reset_image_llm', width=200,
 					on_click=reset_image_llm_settings, icon='🔄' )
 			
 			# ------ Visual Settings ------
@@ -9516,7 +9531,7 @@ elif mode == 'Images':
 						key='image_compression' )
 				
 				# ------ Reset Controls ------
-				st.button( label='Reset', key='reset_image_visual', width='stretch',
+				st.button( label='Reset', key='reset_image_visual', width=200,
 					on_click=reset_image_visual_settings, icon='🔄' )
 			
 			# ------ Analysis Settings ------
@@ -9552,7 +9567,7 @@ elif mode == 'Images':
 					image_store = st.toggle( label='Store', key='image_store', help=cfg.STORE )
 				
 				# ------ Reset Controls ------
-				if st.button( label='Reset', key='reset_image_analysis', width='stretch', icon='🔄' ):
+				if st.button( label='Reset', key='reset_image_analysis', width=200, icon='🔄' ):
 					for key in [ 'image_analysis_detail', 'image_max_tokens', 'image_temperature',
 					             'image_include', 'image_store' ]:
 						if key in st.session_state:
@@ -9664,7 +9679,7 @@ elif mode == 'Images':
 								model = image_analysis_model or 'gpt-4o-mini'
 								append_image_message( 'user', prompt.strip( ) )
 								analysis_result = image.analyze( text=prompt.strip( ), path=tmp_path,
-									instruct=st.session_state.get( 'image_system_instructions', '' ) or None,
+									instruct=st.session_state.get( 'image_system_instructions', '' ),
 									model=model, max_tokens=image_max_tokens,
 									temperature=image_temperature, include=image_include,
 									store=image_store, stream=None,
@@ -9912,8 +9927,8 @@ elif mode == 'Audio':
 						placeholder='Options' )
 					audio_response_format = st.session_state.get( 'audio_response_format', '' )
 				
-				# ----- Format -----
-				st.button( label='Reset', key='reset_audio_task', width='stretch',
+				# ----- Reset -----
+				st.button( label='Reset', key='reset_audio_task', width=200,
 					on_click=reset_audio_task_controls, icon='🔄' )
 			
 			# ----- Inference Options -----
@@ -9956,7 +9971,7 @@ elif mode == 'Audio':
 						st.caption( 'Background mode is not sent for these Audio API calls.' )
 				
 				# ----- Reset Controls -----
-				if st.button( label='Reset', key='reset_audio_inference', width='stretch', icon='🔄' ):
+				if st.button( label='Reset', key='reset_audio_inference', width=200, icon='🔄' ):
 					for key in [ 'audio_temperature', 'audio_include',
 						'audio_stream', 'audio_background' ]:
 						if key in st.session_state:
@@ -9998,9 +10013,7 @@ elif mode == 'Audio':
 				# ----- End -----
 				with snd_c4:
 					audio_end_time = st.slider( label='End Time', min_value=0.0, max_value=600.0,
-						step=0.5,
-						help='Playback end time in seconds. Zero leaves playback unconstrained.',
-						key='audio_end_time' )
+						step=0.5, help='Playback end time in seconds.', key='audio_end_time' )
 				
 				# ----- Loop -----
 				with snd_c5:
@@ -10010,7 +10023,7 @@ elif mode == 'Audio':
 						help='Autoplay local audio playback when supported.' )
 				
 				# ----- Reset -----
-				st.button( label='Reset', key='reset_audio_tts', width='stretch',
+				st.button( label='Reset', key='reset_audio_tts', width=200,
 					on_click=reset_audio_tts_controls, icon='🔄' )
 		
 		# ------------------------------------------------------------------
@@ -10145,7 +10158,7 @@ elif mode == 'Audio':
 							Logger( ).write( exception )
 							st.error( f'Text-to-Speech failed: {exc}' )
 			else:
-				st.info( 'Select Text-to-Speech to generate speech from text.' )
+				st.info( 'Select "Text-to-Speech" to generate speech from text.' )
 			audio_bytes = st.session_state.get( 'audio_output_bytes' )
 			if isinstance( audio_bytes, bytes ) and len( audio_bytes ) > 0:
 				audio_format = get_audio_response_format_value( task='Text-to-Speech',
@@ -10175,6 +10188,7 @@ elif mode == 'Audio':
 				with st.chat_message( msg.get( 'role', 'assistant' ), avatar=self_avatar ):
 					st.markdown( msg.get( 'content', '' ) )
 		
+		# ----- Chat Input -----
 		prompt = st.chat_input( 'Enter audio generation prompt …' )
 		if prompt is not None and str( prompt ).strip( ):
 			prompt = str( prompt ).strip( )
@@ -10320,11 +10334,9 @@ elif mode == 'Document Q&A':
 					docqna_show_diagnostics = st.toggle( label='Diagnostics',
 						key='docqna_show_diagnostics',
 						help='Show retrieval and source diagnostics.' )
-						
-				source_c5, source_c6 = st.columns( [ 0.5, 0.5 ], border=True,
-					gap='xxsmall' )
-				
+					
 				# ----- Open File -----
+				source_c5, source_c6 = st.columns( [ 0.5, 0.5 ], border=True, gap='xxsmall' )
 				with source_c5:
 					st.text_input( label='OpenAI File ID', key='docqna_file_id',
 						value=st.session_state.get( 'docqna_file_id', '' ),
@@ -10372,8 +10384,7 @@ elif mode == 'Document Q&A':
 				# ----- Top-K -----
 				with retrieval_c1:
 					st.slider( label='Top-K Chunks', min_value=1, max_value=25, step=1,
-						key='docqna_top_k',
-						help='Number of local chunks or vector store results to retrieve.' )
+						key='docqna_top_k', help='Number of results to retrieve.' )
 				
 				# ----- Size -----
 				with retrieval_c2:
@@ -10409,14 +10420,14 @@ elif mode == 'Document Q&A':
 						exception.method = 'module'
 						Logger( ).write( exception )
 						current_overlap = 150
+					
 					if current_overlap < 0:
 						st.session_state[ 'docqna_chunk_overlap' ] = 0
 					elif current_overlap >= max_overlap:
 						st.session_state[ 'docqna_chunk_overlap' ] = max( 0, max_overlap // 5 )
 					
 					st.slider( label='Chunk Overlap', min_value=0, max_value=max_overlap, step=25,
-						key='docqna_chunk_overlap',
-						help='Local word overlap between adjacent chunks.' )
+						key='docqna_chunk_overlap', help='Local word overlap between chunks.' )
 				
 				# ----- Index -----
 				action_c1, action_c2, action_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
