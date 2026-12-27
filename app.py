@@ -11990,9 +11990,11 @@ elif mode == 'Vector Stores':
 			st.markdown( '#### Vector Store Files' )
 			
 			# ----- Attach Files ------
-			file_action_c1, file_action_c2, file_action_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
+			file_action_c1, file_action_c2, file_action_c3, file_action_c4 = st.columns(
+				[ 0.25, 0.25, 0.25, 0.25 ] )
 			with file_action_c1:
-				if st.button( 'Attach File', key='attach_vector_store_file', width='stretch', icon='📎' ):
+				if st.button( 'Attach File', key='attach_vector_store_file',
+						width='stretch', icon='📎' ):
 					with st.spinner( 'Attaching file…' ):
 						try:
 							result = run_vector_store_attach_file( vector=vector,
@@ -12010,7 +12012,7 @@ elif mode == 'Vector Stores':
 									exception.method = 'module'
 									Logger( ).write( exception )
 									pass
-						except Exception as exc:
+					except Exception as exc:
 							exception = Error( exc )
 							exception.module = 'app'
 							exception.cause = 'module'
@@ -12030,13 +12032,13 @@ elif mode == 'Vector Stores':
 								st.success( f'Listed {len( rows )} vector store file(s).' )
 							else:
 								st.info( 'No files are attached to this vector store.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'List vector store files failed: {exc}' )
+					except Exception as exc:
+						exception = Error( exc )
+						exception.module = 'app'
+						exception.cause = 'module'
+						exception.method = 'module'
+						Logger( ).write( exception )
+						st.error( f'List vector store files failed: {exc}' )
 			
 			# ----- Files Table ------
 			with file_action_c3:
@@ -12054,10 +12056,14 @@ elif mode == 'Vector Stores':
 						'stores_file_selected_label' ) in file_labels else None,
 					placeholder='Options' )
 				
-				selected_file_id = get_selected_vector_store_file_id( selected_label=selected_file_label,
-					options=file_options ) or st.session_state.get( 'stores_file_id', '' )
-				
-				if st.button( 'Delete File', key='delete_vector_store_file', width='stretch', icon='❌' ):
+				selected_file_id = get_selected_vector_store_file_id(
+					selected_label=selected_file_label, options=file_options ) or st.session_state.get(
+						'stores_file_id', '' )
+			
+			# ----- Delete File ------
+			with file_action_c4:
+				if st.button( 'Delete File', key='delete_vector_store_file',
+						width='stretch', icon='❌' ):
 					with st.spinner( 'Deleting vector store file…' ):
 						try:
 							result = run_vector_store_delete_file( vector=vector,
