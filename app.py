@@ -12292,7 +12292,7 @@ elif mode == 'Prompt Engineering':
 			s = f'%{st.session_state.pe_search}%'
 			params.extend( [ s, s ] )
 		offset = (st.session_state.pe_page - 1) * PAGE_SIZE
-		query = (f'\n\t        SELECT PromptsId, Caption, Name, Text, Version, ID\n\t        FROM '
+		query = (f'\n\t        SELECT PromptsId, Title, Name, Text, Version, ID\n\t        FROM '
 		         f'{TABLE}\n\t        {where}\n\t        '
 		         f'ORDER BY {st.session_state.pe_sort_col} {st.session_state.pe_sort_dir}\n\t        '
 		         f'LIMIT {PAGE_SIZE} OFFSET '
