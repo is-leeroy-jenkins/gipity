@@ -5959,7 +5959,7 @@ def initialize_database( ) -> None:
 
 	Purpose:
 	    Creates the Gipity application tables and ensures that the Prompts table uses the
-	    authoritative ID, Title, Name, Category, and Text schema. Existing compatible prompt
+	    authoritative PromptsId, Title, Name, Category, and Text schema. Existing compatible prompt
 	    records are preserved when a legacy Prompts schema must be migrated.
 
 	Returns:
@@ -6109,7 +6109,8 @@ def initialize_database( ) -> None:
 								prompt_id = candidate_id
 								break
 						
-						title = str( record.get( 'Title' ).strip( )[ :80 ] )
+						title = str( record.get( 'Title' ) or record.get( 'Caption' ) or
+							record.get( 'Name' ) or '' ).strip( )[ :80 ]
 						
 						name = str( record.get( 'Name', '' ) or '' ).strip( )[ :80 ]
 						
@@ -7037,7 +7038,7 @@ def fetch_prompt_records( db_path: str,
 		throw_if( 'db_path', db_path )
 		
 		query = '''
-                SELECT "ID",
+                SELECT "PromptsId" AS "ID",
                        "Title",
                        "Name",
                        "Category",
@@ -7065,7 +7066,7 @@ def fetch_prompt_records( db_path: str,
 			ORDER BY
 				COALESCE("Category", '') COLLATE NOCASE,
 				COALESCE(NULLIF(TRIM("Title"), ''), "Name") COLLATE NOCASE,
-				"ID";
+				"PromptsId";
 		'''
 		
 		with sqlite3.connect( db_path ) as conn:
@@ -7154,7 +7155,7 @@ def fetch_prompts_by_category( db_path: str, category: str ) -> List[ Dict[ str,
 			conn.row_factory = sqlite3.Row
 			
 			rows = conn.execute( '''
-                                 SELECT "ID",
+                                 SELECT "PromptsId" AS "ID",
                                         "Title",
                                         "Name",
                                         "Category",
@@ -7164,7 +7165,7 @@ def fetch_prompts_by_category( db_path: str, category: str ) -> List[ Dict[ str,
                                      COLLATE NOCASE
                                  ORDER BY COALESCE(NULLIF(TRIM("Title"), ''), "Name")
                                               COLLATE NOCASE,
-                                          "ID";
+                                          "PromptsId";
 			                     ''', (selected_category,) ).fetchall( )
 		
 		return [ { 'ID': int( row[ 'ID' ] ), 'Title': str( row[ 'Title' ] or '' ).strip( ),
@@ -7282,7 +7283,7 @@ def fetch_prompt_text( db_path: str, prompt_reference: Any ) -> Optional[ str ]:
 				row = conn.execute( '''
                                     SELECT "Text"
                                     FROM "Prompts"
-                                    WHERE "ID" = ?;
+                                    WHERE "PromptsId" = ?;
 				                    ''', (prompt_reference,) ).fetchone( )
 			
 			else:
@@ -7300,7 +7301,7 @@ def fetch_prompt_text( db_path: str, prompt_reference: Any ) -> Optional[ str ]:
 					row = conn.execute( '''
                                         SELECT "Text"
                                         FROM "Prompts"
-                                        WHERE "ID" = ?;
+                                        WHERE "PromptsId" = ?;
 					                    ''', (prompt_id,) ).fetchone( )
 				
 				else:
@@ -7317,7 +7318,7 @@ def fetch_prompt_text( db_path: str, prompt_reference: Any ) -> Optional[ str ]:
                                                          THEN 0
                                                      ELSE 1
                                                      END,
-                                                 "ID" LIMIT 1;
+                                                 "PromptsId" LIMIT 1;
 					                    ''',
 						(reference_text, reference_text, reference_text,) ).fetchone( )
 		
@@ -7351,13 +7352,13 @@ def fetch_prompts_df( ) -> pd.DataFrame:
 	try:
 		with sqlite3.connect( cfg.DB_PATH ) as conn:
 			df_prompts = pd.read_sql_query( '''
-                                            SELECT "ID",
+                                            SELECT "PromptsId" AS "ID",
                                                    "Title",
                                                    "Name",
                                                    "Category",
                                                    "Text"
                                             FROM "Prompts"
-                                            ORDER BY "ID" DESC;
+                                            ORDER BY "PromptsId" DESC;
 			                                ''', conn )
 		
 		df_prompts.insert( 0, 'Selected', False )
@@ -7399,13 +7400,13 @@ def fetch_prompt_by_id( prompt_id: int ) -> Optional[ Dict[ str, Any ] ]:
 			conn.row_factory = sqlite3.Row
 			
 			row = conn.execute( '''
-                                SELECT "ID",
+                                SELECT "PromptsId" AS "ID",
                                        "Title",
                                        "Name",
                                        "Category",
                                        "Text"
                                 FROM "Prompts"
-                                WHERE "ID" = ?;
+                                WHERE "PromptsId" = ?;
 			                    ''', (selected_id,) ).fetchone( )
 		
 		if row is None:
@@ -7451,7 +7452,7 @@ def fetch_prompt_by_name( name: str ) -> Optional[ Dict[ str, Any ] ]:
 			conn.row_factory = sqlite3.Row
 			
 			row = conn.execute( '''
-                                SELECT "ID",
+                                SELECT "PromptsId" AS "ID",
                                        "Title",
                                        "Name",
                                        "Category",
@@ -7467,7 +7468,7 @@ def fetch_prompt_by_name( name: str ) -> Optional[ Dict[ str, Any ] ]:
                                                  THEN 0
                                              ELSE 1
                                              END,
-                                         "ID" LIMIT 1;
+                                         "PromptsId" LIMIT 1;
 			                    ''', (selected_name, selected_name, selected_name,) ).fetchone( )
 		
 		if row is None:
@@ -7577,7 +7578,7 @@ def update_prompt( prompt_id: int, data: Dict[ str, Any ] ) -> None:
                                        "Name"     = ?,
                                        "Category" = ?,
                                        "Text"     = ?
-                                   WHERE "ID" = ?;
+                                   WHERE "PromptsId" = ?;
 			                       ''', (title, name, category, text, selected_id,) )
 			
 			if cursor.rowcount == 0:
@@ -7620,7 +7621,7 @@ def delete_prompt( prompt_id: int ) -> None:
 			cursor = conn.execute( '''
                                    DELETE
                                    FROM "Prompts"
-                                   WHERE "ID" = ?;
+                                   WHERE "PromptsId" = ?;
 			                       ''', (selected_id,) )
 			
 			if cursor.rowcount == 0:
@@ -12235,81 +12236,84 @@ elif mode == 'Prompt Engineering':
 	
 	TABLE = 'Prompts'
 	PAGE_SIZE = 10
+	sort_columns = [ 'PromptsId', 'Title', 'Name', 'Category', 'Text' ]
 	st.session_state.setdefault( 'pe_cascade_enabled', False )
+	st.session_state.setdefault( 'pe_page', 1 )
+	st.session_state.setdefault( 'pe_search', '' )
+	st.session_state.setdefault( 'pe_sort_col', 'PromptsId' )
+	st.session_state.setdefault( 'pe_sort_dir', 'ASC' )
+	st.session_state.setdefault( 'pe_selected_id', None )
+	st.session_state.setdefault( 'pe_title', '' )
+	st.session_state.setdefault( 'pe_name', '' )
+	st.session_state.setdefault( 'pe_category', '' )
+	st.session_state.setdefault( 'pe_text', '' )
+	if st.session_state.pe_sort_col not in sort_columns:
+		st.session_state.pe_sort_col = 'PromptsId'
+	if st.session_state.pe_sort_dir not in [ 'ASC', 'DESC' ]:
+		st.session_state.pe_sort_dir = 'ASC'
+	
 	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '📝 Prompt Engineering', help=cfg.PROMPT_ENGINEERING )
 		st.divider( )
 		st.checkbox( 'Cascade selection into System Instructions', key='pe_cascade_enabled' )
-		st.session_state.setdefault( 'pe_page', 1 )
-		st.session_state.setdefault( 'pe_search', '' )
-		st.session_state.setdefault( 'pe_sort_col', 'PromptsId' )
-		st.session_state.setdefault( 'pe_sort_dir', 'ASC' )
-		st.session_state.setdefault( 'pe_selected_id', None )
-		st.session_state.setdefault( 'pe_caption', '' )
-		st.session_state.setdefault( 'pe_name', '' )
-		st.session_state.setdefault( 'pe_text', '' )
-		st.session_state.setdefault( 'pe_version', '' )
-		st.session_state.setdefault( 'pe_id', 0 )
 		
-		def get_conn( ) -> str:
-			"""Get conn.
-            
-                Purpose:
-                    Returns the conn value used by the Gipity interface. The helper centralizes
-                    option
-                    lookup and fallback behavior for callers.
-            
-                Returns:
-                    Value produced by the get_conn helper according to its function annotation
-                    and return
-                    statements.
-            """
+		def get_conn( ) -> sqlite3.Connection:
+			"""Create a connection to the prompt database.
+
+			Purpose:
+				Provides the SQLite connection used by Prompt Engineering controls.
+
+			Returns:
+				sqlite3.Connection: Connection to the configured application database.
+			"""
 			return sqlite3.connect( cfg.DB_PATH )
 		
-		def reset_selection( ):
-			"""Reset selection.
-            
-                Purpose:
-                    Resets the selection state used by the application. The function clears related
-                    Streamlit keys without performing provider calls.
-            """
+		def reset_selection( ) -> None:
+			"""Clear the current prompt editor selection.
+
+			Purpose:
+				Clears the selected prompt and editor fields without changing stored prompts.
+
+			Returns:
+				None: The function updates Streamlit session state.
+			"""
 			st.session_state.pe_selected_id = None
-			st.session_state.pe_caption = ''
+			st.session_state.pe_title = ''
 			st.session_state.pe_name = ''
+			st.session_state.pe_category = ''
 			st.session_state.pe_text = ''
-			st.session_state.pe_version = ''
-			st.session_state.pe_id = 0
 		
 		def load_prompt( pid: int ) -> None:
-			"""Load prompt.
-            
-                Purpose:
-                    Loads the prompt resource or state required by the Gipity workflow and
-                    returns the
-                    prepared value for caller use.
-            
-                Args:
-                    pid (int): Value supplied to the helper.
-            """
+			"""Load one prompt into the editor.
+
+			Purpose:
+				Reads the selected PromptsId and copies its fields into editor state.
+
+			Args:
+				pid (int): Stable prompt identifier from the Prompts table.
+
+			Returns:
+				None: The function updates Streamlit session state.
+			"""
 			with get_conn( ) as conn:
-				_select = f'SELECT Caption, Name, Text, Version, ID FROM {TABLE} WHERE PromptsId=?'
-				cur = conn.execute( _select, (pid,) )
-				row = cur.fetchone( )
-				if not row:
-					return
-				st.session_state.pe_caption = row[ 0 ]
-				st.session_state.pe_name = row[ 1 ]
-				st.session_state.pe_text = row[ 2 ]
-				st.session_state.pe_version = row[ 3 ]
-				st.session_state.pe_id = row[ 4 ]
+				_select = (f'SELECT PromptsId, Title, Name, Category, Text FROM {TABLE} '
+					f'WHERE PromptsId=?')
+				row = conn.execute( _select, (pid,) ).fetchone( )
+			if row is None:
+				reset_selection( )
+				return
+			st.session_state.pe_selected_id = row[ 0 ]
+			st.session_state.pe_title = row[ 1 ] or ''
+			st.session_state.pe_name = row[ 2 ] or ''
+			st.session_state.pe_category = row[ 3 ] or ''
+			st.session_state.pe_text = row[ 4 ] or ''
 		
 		c1, c2, c3, c4 = st.columns( [ 4, 2, 2, 3 ] )
 		with c1:
 			st.text_input( 'Search (Name/Text contains)', key='pe_search' )
 		with c2:
-			st.selectbox( 'Sort by', [ 'PromptsId', 'Caption', 'Name', 'Text', 'Version', 'ID' ],
-				key='pe_sort_col' )
+			st.selectbox( 'Sort by', sort_columns, key='pe_sort_col' )
 		with c3:
 			st.selectbox( 'Direction', [ 'ASC', 'DESC' ], key='pe_sort_dir' )
 		with c4:
@@ -12330,32 +12334,31 @@ elif mode == 'Prompt Engineering':
 		where = ''
 		params = [ ]
 		if st.session_state.pe_search:
-			where = 'WHERE Name LIKE ? OR Text LIKE ?'
-			s = f'%{st.session_state.pe_search}%'
-			params.extend( [ s, s ] )
+			where = 'WHERE Name LIKE ? OR Text LIKE ? OR Title LIKE ? OR Category LIKE ?'
+			search_value = f'%{st.session_state.pe_search}%'
+			params.extend( [ search_value, search_value, search_value, search_value ] )
 		offset = (st.session_state.pe_page - 1) * PAGE_SIZE
-		query = (f'\n\t        SELECT PromptsId, Title, Name, Text  \n\t FROM '
-		         f'{TABLE}\n\t        {where}\n\t        '
-		         f'ORDER BY {st.session_state.pe_sort_col} {st.session_state.pe_sort_dir}\n\t        '
-		         f'LIMIT {PAGE_SIZE} OFFSET '
-		         f'{offset}\n\t    ')
+		query = (f'SELECT PromptsId, Title, Name, Category, Text FROM {TABLE} {where} '
+			f'ORDER BY {st.session_state.pe_sort_col} {st.session_state.pe_sort_dir} '
+			f'LIMIT {PAGE_SIZE} OFFSET {offset}')
 		count_query = f'SELECT COUNT(*) FROM {TABLE} {where}'
 		with get_conn( ) as conn:
 			rows = conn.execute( query, params ).fetchall( )
 			total_rows = conn.execute( count_query, params ).fetchone( )[ 0 ]
 		total_pages = max( 1, math.ceil( total_rows / PAGE_SIZE ) )
 		table_rows = [ ]
-		for r in rows:
-			table_rows.append( { 'Selected': r[ 0 ] == st.session_state.pe_selected_id, 'PromptsId': r[ 0 ],
-					'Title': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ]  } )
+		for row in rows:
+			table_rows.append( { 'Selected': row[ 0 ] == st.session_state.pe_selected_id,
+				'PromptsId': row[ 0 ], 'Title': row[ 1 ], 'Name': row[ 2 ],
+				'Category': row[ 3 ], 'Text': row[ 4 ] } )
 		edited = st.data_editor( table_rows, hide_index=True, use_container_width=True,
 			key='prompt_table' )
-		selected = [ r for r in edited if isinstance( r, dict ) and r.get( 'Selected' ) ]
+		selected = [ row for row in edited if isinstance( row, dict ) and row.get( 'Selected' ) ]
 		if len( selected ) == 1:
-			pid = int( selected[ 0 ][ 'PromptsId' ] )
-			if pid != st.session_state.pe_selected_id:
-				st.session_state.pe_selected_id = pid
-				load_prompt( pid )
+			prompt_id = int( selected[ 0 ][ 'PromptsId' ] )
+			if prompt_id != st.session_state.pe_selected_id:
+				st.session_state.pe_selected_id = prompt_id
+				load_prompt( prompt_id )
 		elif len( selected ) == 0:
 			reset_selection( )
 		elif len( selected ) > 1:
@@ -12373,41 +12376,29 @@ elif mode == 'Prompt Engineering':
 		with st.expander( '🖊️ Edit Prompt', expanded=False ):
 			st.text_input( 'PromptsId', value=st.session_state.pe_selected_id or '',
 				disabled=True )
+			st.text_input( 'Title', key='pe_title' )
 			st.text_input( 'Name', key='pe_name' )
+			st.text_input( 'Category', key='pe_category' )
 			st.text_area( 'Text', key='pe_text', height=260 )
-			st.text_input( 'Title', key='pe_version' )
 			c1, c2, c3 = st.columns( 3 )
 			with c1:
 				if st.button(
 						'💾 Save Changes' if st.session_state.pe_selected_id else '➕ Create '
 						                                                         'Prompt' ):
-					with get_conn( ) as conn:
-						if st.session_state.pe_selected_id:
-							conn.execute(
-								f'\n\t                            UPDATE {TABLE}\n\t               '
-								f'             SET Caption=?, Name=?, Text=?, Title=?, ID=?\n\t  '
-								f'                          WHERE PromptsId=?\n\t                  '
-								f'          ',
-								(st.session_state.pe_caption, st.session_state.pe_name,
-									st.session_state.pe_text, st.session_state.pe_version,
-									st.session_state.pe_id, st.session_state.pe_selected_id) )
-						else:
-							conn.execute(
-								f'\n\t                            INSERT INTO {TABLE} (Caption, '
-								f'Name, Text, ID)\n\t                            VALUES ('
-								f'?, ?, ?, ? , ?)\n\t                            ',
-								(st.session_state.pe_caption, st.session_state.pe_name,
-									st.session_state.pe_text, st.session_state.pe_version,
-									st.session_state.pe_id) )
-						conn.commit( )
+					prompt_data = { 'Title': st.session_state.pe_title,
+						'Name': st.session_state.pe_name,
+						'Category': st.session_state.pe_category,
+						'Text': st.session_state.pe_text }
+					if st.session_state.pe_selected_id:
+						update_prompt( prompt_id=int( st.session_state.pe_selected_id ),
+							data=prompt_data )
+					else:
+						st.session_state.pe_selected_id = insert_prompt( data=prompt_data )
 					st.success( 'Saved.' )
 					reset_selection( )
 			with c2:
 				if st.session_state.pe_selected_id and st.button( 'Delete' ):
-					with get_conn( ) as conn:
-						conn.execute( f'DELETE FROM {TABLE} WHERE PromptsId=?',
-							(st.session_state.pe_selected_id,) )
-						conn.commit( )
+					delete_prompt( prompt_id=int( st.session_state.pe_selected_id ) )
 					reset_selection( )
 					st.success( 'Deleted.' )
 			with c3:
