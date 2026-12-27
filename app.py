@@ -11591,7 +11591,7 @@ elif mode == 'Vector Stores':
 						'stores_expires_anchor': 'last_active_at', 'stores_expires_days': 0,
 						'stores_description': '', 'stores_metadata': '' }, ) )
 			
-						# ----- Chunk Controls ------
+			# ----- Chunk Controls ------
 			with st.expander( label='Chunking Controls', icon='🧩', expanded=False, width='stretch' ):
 				chunk_c1, chunk_c2, chunk_c3 = st.columns( [ 0.34, 0.33, 0.33 ], border=True,
 					gap='xxsmall' )
@@ -11699,7 +11699,7 @@ elif mode == 'Vector Stores':
 					args=( { 'stores_file_id': '', 'stores_file_ids': '',
 						'stores_file_attributes': '', 'stores_batch_id': '' }, ) )
 			
-						# ----- Search Controls ------
+			# ----- Search Controls ------
 			with st.expander( label='Search Controls', icon='🔎', expanded=False,
 					width='stretch' ):
 				search_c1, search_c2, search_c3, search_c4, search_c5 = st.columns(
@@ -11747,7 +11747,7 @@ elif mode == 'Vector Stores':
 						'stores_ranker': 'auto', 'stores_score_threshold': 0.0,
 						'stores_rewrite_query': False }, ) )
 			
-						# ----- Current Store ------
+			# ----- Current Store ------
 			with st.expander( label='Current Store', icon='🎯', expanded=False,
 					width='stretch' ):
 				current_c1, current_c2, current_c3 = st.columns(
@@ -11798,7 +11798,7 @@ elif mode == 'Vector Stores':
 					args=( { 'stores_selected_label': '', 'stores_manual_id': '',
 						'stores_id': '' }, ) )
 		
-				# ------------------------------------------------------------------
+		# ------------------------------------------------------------------
 		# Expander - System Instructions
 		# ------------------------------------------------------------------
 		render_system_prompt_expander( state_prefix='stores',
