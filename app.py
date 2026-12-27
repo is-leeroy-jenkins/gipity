@@ -12032,14 +12032,14 @@ elif mode == 'Vector Stores':
 								st.success( f'Listed {len( rows )} vector store file(s).' )
 							else:
 								st.info( 'No files are attached to this vector store.' )
-					except Exception as exc:
-						exception = Error( exc )
-						exception.module = 'app'
-						exception.cause = 'module'
-						exception.method = 'module'
-						Logger( ).write( exception )
-						st.error( f'List vector store files failed: {exc}' )
-			
+						except Exception as exc:
+							exception = Error( exc )
+							exception.module = 'app'
+							exception.cause = 'module'
+							exception.method = 'module'
+							Logger( ).write( exception )
+							st.error( f'List vector store files failed: {exc}' )
+				
 			# ----- Files Table ------
 			with file_action_c3:
 				file_rows = st.session_state.get( 'stores_files_table', [ ] )
