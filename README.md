@@ -66,8 +66,6 @@ ___
 </tr>
 </table>
 
-
-
 Gipity combines:
 
 * Cloud-hosted OpenAI workflows for text, images, audio, embeddings, files, and vector stores.

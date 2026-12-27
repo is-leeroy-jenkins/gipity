@@ -215,12 +215,11 @@ class GPT:
 			Error: The budget is invalid for the selected model.
 		"""
 		try:
-			if max_tokens is None:
-				return None
 			selected = self.model if model is None else model
 			if type( max_tokens ) is not int or max_tokens < 0:
 				raise ValueError( 'max_tokens must be a nonnegative integer.' )
-			if max_tokens and ( max_tokens < 16 or max_tokens > self.output_limits.get( selected, max_tokens ) ):
+			if max_tokens and (
+					max_tokens < 16 or max_tokens > self.output_limits.get( selected, max_tokens )):
 				raise ValueError( f'Invalid output token limit for {selected}: {max_tokens}' )
 			return max_tokens or None
 		except Exception as e:
@@ -488,24 +487,21 @@ class Chat( GPT ):
 		self.stream_requested = False
 		self.background_requested = False
 		self.effective_context = [ ]
-		self.vector_stores = {
-				'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
-				'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
-				'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
-				'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
-				'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
-				'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
-				'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
-				'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
-				'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
-				'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
+		self.vector_stores = { 'Governance': 'vs_6a1850a9bdc08191912353eedf59aede',
+			'Public Laws': 'vs_699506f7d5348191990e0557c717fa9d',
+			'Explanatory Statements': 'vs_699505df9ac48191a525c0ecb86fef66',
+			'Army Techniques Publications': 'vs_699356ef052c81918da14c4ed3bcea17',
+			'Army Field Manuals': 'vs_69935542863481918d150c1e89c38633',
+			'Army Regulations': 'vs_6993550488408191919cd70968ba8be8',
+			'DoD Armory': 'vs_697f86ad98888191b967685ae558bfc0',
+			'Army Style Guides': 'vs_68f4efd7d4c4819191458dd6cde6f2cc',
+			'Apportionments': 'vs_68a34aaff93481918c3b3fef8c4e8fea',
+			'Financial Regulations': 'vs_712r5W5833G6aLxIYIbuvVcK' }
 		
-		self.files = {
-				'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
-				'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
-				'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
-				'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn',
-		}
+		self.files = { 'Account_Balances.csv': 'file-U6wFeRGSeg38Db5uJzo5sj',
+			'SF133.csv': 'file-WT2h2F5SNxqK2CxyAMSDg6',
+			'Authority.csv': 'file-Qi2rw2QsdxKBX1iiaQxY3m',
+			'Outlays.csv': 'file-GHEwSWR7ezMvHrQ3X648wn', }
 	
 	@property
 	def model_options( self ) -> List[ str ] | None:
@@ -772,18 +768,21 @@ class Chat( GPT ):
 				raise TypeError( 'prompt must be a string.' )
 			self.messages = [ ]
 			if input_data:
-				if not isinstance( input_data, list ) or not all( isinstance( item, dict ) for item in input_data ):
+				if not isinstance( input_data, list ) or not all( isinstance(
+						item, dict ) for item in input_data ):
 					raise TypeError( 'input_data must contain Responses API items.' )
 				self.messages.extend( input_data )
 			elif context:
 				for item in context:
-					if not isinstance( item, dict ) or item.get( 'role' ) not in ( 'user', 'assistant', 'system', 'developer' ):
+					if not isinstance( item, dict ) or item.get(
+							'role' ) not in ( 'user', 'assistant', 'system', 'developer' ):
 						raise ValueError( 'Invalid context message role.' )
 					content = item.get( 'content' )
 					if not isinstance( content, str ) or not content.strip( ):
 						raise ValueError( 'Context messages require text.' )
 					self.messages.append( { 'role': item[ 'role' ], 'content': content } )
-			self.messages.append( { 'role': 'user', 'content': [ { 'type': 'input_text', 'text': prompt } ] } )
+			self.messages.append(
+				{ 'role': 'user', 'content': [ { 'type': 'input_text', 'text': prompt } ] } )
 			return self.messages
 		except Exception as e:
 			exception = Error( e )
@@ -820,10 +819,12 @@ class Chat( GPT ):
 			if not isinstance( tools, list ):
 				raise TypeError( 'tools must be a list.' )
 			for tool in tools:
-				if not isinstance( tool, dict ) or not isinstance( tool.get( 'type' ), str ) or not tool[ 'type' ].strip( ):
+				if not isinstance( tool, dict ) or not isinstance(
+						tool.get( 'type' ), str ) or not tool[ 'type' ].strip( ):
 					raise ValueError( 'Each tool requires a type.' )
 				built_tool = tool.copy( )
-				if tool[ 'type' ] in ( 'web_search_preview', 'web_search_preview_2025_03_11' ) and self.allowed_domains:
+				if tool[ 'type' ] in ( 'web_search_preview',
+					'web_search_preview_2025_03_11' ) and self.allowed_domains:
 					raise ValueError( 'Domain filters require web_search.' )
 				if tool[ 'type' ] == 'web_search' and 'filters' in tool:
 					if not isinstance( tool[ 'filters' ], dict ):
@@ -832,7 +833,8 @@ class Chat( GPT ):
 						self.normalize_domains( tool[ 'filters' ][ 'allowed_domains' ] )
 				if tool[ 'type' ] == 'web_search' and self.allowed_domains:
 					filters = tool.get( 'filters', { } ).copy( )
-					if 'blocked_domains' in filters or filters.get( 'allowed_domains', self.allowed_domains ) != self.allowed_domains:
+					if 'blocked_domains' in filters or filters.get( 'allowed_domains',
+							self.allowed_domains ) != self.allowed_domains:
 						raise ValueError( 'Conflicting web search domain filters.' )
 					filters[ 'allowed_domains' ] = self.allowed_domains
 					built_tool[ 'filters' ] = filters
@@ -910,9 +912,12 @@ class Chat( GPT ):
 			if not isinstance( include, list ):
 				raise TypeError( 'include must be a list.' )
 			types = [ tool[ 'type' ] for tool in tools or [ ] ]
-			required = { 'web_search_call.results': 'web_search', 'file_search_call.results': 'file_search', 'web_search_call.action.sources': 'web_search' }
+			required = { 'web_search_call.results': 'web_search',
+				'file_search_call.results': 'file_search',
+				'web_search_call.action.sources': 'web_search' }
 			for name in include:
-				if name not in self.include_options or ( name in required and required[ name ] not in types ):
+				if name not in self.include_options or \
+						( name in required and required[ name ] not in types ):
 					raise ValueError( f'Unsupported include value for the selected tools: {name}' )
 			return include or None
 		except Exception as e:
@@ -923,7 +928,7 @@ class Chat( GPT ):
 			Logger( ).write( exception )
 			raise exception
 	
-	def build_text_format( self, format: Dict[ str, Any ] | str = None ) -> Dict[ str, Any ] | None:
+	def build_text_format( self, format: Dict[ str, Any ] | str=None ) -> Dict[ str, Any ] | None:
 		"""Build text format.
 
 		Purpose:
@@ -948,7 +953,8 @@ class Chat( GPT ):
 			spec = format.get( 'format', format )
 			if not isinstance( spec, dict ) or spec.get( 'type' ) not in self.format_options:
 				raise ValueError( 'Unsupported response format.' )
-			if spec[ 'type' ] == 'json_schema' and ( not spec.get( 'name' ) or not isinstance( spec.get( 'schema' ), dict ) ):
+			if spec[ 'type' ] == 'json_schema' and ( not spec.get( 'name' ) or \
+			                                         not isinstance( spec.get( 'schema' ), dict ) ):
 				raise ValueError( 'Structured output requires a name and JSON schema.' )
 			return format if 'format' in format else { 'format': spec }
 		except Exception as e:
@@ -1013,7 +1019,8 @@ class Chat( GPT ):
 			if previous_id is not None and conversation_id is not None:
 				raise ValueError( 'Specify either previous_id or conversation_id.' )
 			for identifier in ( previous_id, conversation_id ):
-				if identifier is not None and ( not isinstance( identifier, str ) or not identifier or identifier != identifier.strip( ) ):
+				if identifier is not None and ( not isinstance( identifier, str ) or \
+				                                not identifier or identifier != identifier.strip( )):
 					raise ValueError( 'Invalid conversation or response identifier.' )
 			if background is not None and not isinstance( background, bool ):
 				raise TypeError( 'background must be boolean.' )
@@ -1194,65 +1201,18 @@ class Chat( GPT ):
 		Returns:
 			Member names exposed for inspection.
 		"""
-		return [
-				'api_key',
-				'client',
-				'model',
-				'prompt',
-				'temperature',
-				'top_percent',
-				'frequency_penalty',
-				'presence_penalty',
-				'max_tokens',
-				'stops',
-				'store',
-				'stream',
-				'background',
-				'number',
-				'response_format',
-				'context',
-				'instructions',
-				'include',
-				'tool_choice',
-				'previous_id',
-				'conversation_id',
-				'parallel_tools',
-				'max_tools',
-				'input',
-				'tools',
-				'reasoning',
-				'allowed_domains',
-				'max_search_results',
-				'output_text',
-				'vector_store_ids',
-				'file_ids',
-				'response',
-				'file',
-				'purpose',
-				'model_options',
-				'include_options',
-				'tool_options',
-				'choice_options',
-				'purpose_options',
-				'format_options',
-				'reasoning_options',
-				'modality_options',
-				'supports_reasoning_model',
-				'normalize_reasoning_effort',
-				'normalize_max_output_tokens',
-				'normalize_domains',
-				'effective_context',
-				'build_reasoning',
-				'build_input',
-				'build_tools',
-				'build_tool_choice',
-				'build_include',
-				'build_text_format',
-				'build_request',
-				'get_output_text',
-				'get_usage',
-				'generate_text',
-		]
+		return [ 'api_key', 'client', 'model', 'prompt', 'temperature', 'top_percent',
+			'frequency_penalty', 'presence_penalty', 'max_tokens', 'stops', 'store', 'stream',
+			'background', 'number', 'response_format', 'context', 'instructions', 'include',
+			'tool_choice', 'previous_id', 'conversation_id', 'parallel_tools', 'max_tools',
+			'input', 'tools', 'reasoning', 'allowed_domains', 'max_search_results', 'output_text',
+			'vector_store_ids', 'file_ids', 'response', 'file', 'purpose', 'model_options',
+			'include_options', 'tool_options', 'choice_options', 'purpose_options',
+			'format_options', 'reasoning_options', 'modality_options', 'supports_reasoning_model',
+			'normalize_reasoning_effort', 'normalize_max_output_tokens', 'normalize_domains',
+			'effective_context', 'build_reasoning', 'build_input', 'build_tools',
+			'build_tool_choice', 'build_include', 'build_text_format', 'build_request',
+			'get_output_text', 'get_usage', 'generate_text', ]
 
 class Images( GPT ):
 	"""Provide Images workflow support.
@@ -1465,12 +1425,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'auto',
-				'1024x1024',
-				'1024x1536',
-				'1536x1024',
-		]
+		return [ 'auto', '1024x1024', '1024x1536', '1536x1024', ]
 	
 	@property
 	def analysis_model_options( self ) -> List[ str ] | None:
@@ -1512,11 +1467,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'png',
-				'jpeg',
-				'webp',
-		]
+		return [ 'png', 'jpeg', 'webp', ]
 	
 	@property
 	def include_options( self ) -> List[ str ] | None:
@@ -1544,13 +1495,8 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'web_search',
-				'image_generation',
-				'file_search',
-				'code_interpreter',
-				'computer_use_preview',
-		]
+		return [ 'web_search', 'image_generation', 'file_search', 'code_interpreter',
+			'computer_use_preview', ]
 	
 	@property
 	def choice_options( self ) -> List[ str ] | None:
@@ -1564,11 +1510,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'auto',
-				'required',
-				'none',
-		]
+		return [ 'auto', 'required', 'none', ]
 	
 	@property
 	def backcolor_options( self ) -> List[ str ]:
@@ -1582,11 +1524,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'auto',
-				'transparent',
-				'opaque',
-		]
+		return [ 'auto', 'transparent', 'opaque', ]
 	
 	@property
 	def quality_options( self ) -> List[ str ]:
@@ -1600,12 +1538,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'auto',
-				'low',
-				'medium',
-				'high',
-		]
+		return [ 'auto', 'low', 'medium', 'high', ]
 	
 	@property
 	def detail_options( self ) -> List[ str ]:
@@ -1619,12 +1552,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'auto',
-				'low',
-				'high',
-				'original',
-		]
+		return [ 'auto', 'low', 'high', 'original', ]
 	
 	@property
 	def reasoning_options( self ) -> List[ str ] | None:
@@ -1638,14 +1566,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'low',
-				'medium',
-				'high',
-				'none',
-				'minimal',
-				'xhigh',
-		]
+		return [ 'low', 'medium', 'high', 'none', 'minimal', 'xhigh', ]
 	
 	@property
 	def modality_options( self ) -> List[ str ] | None:
@@ -1659,12 +1580,7 @@ class Images( GPT ):
 		Returns:
 			Available option values exposed by the provider wrapper.
 		"""
-		return [
-				'text',
-				'auto',
-				'image',
-				'audio',
-		]
+		return [ 'text', 'auto', 'image', 'audio', ]
 	
 	def supports_original_detail( self ) -> bool:
 		"""Supports original detail.
@@ -1860,11 +1776,6 @@ class Images( GPT ):
 		"""
 		try:
 			throw_if( 'prompt', prompt )
-			throw_if( 'model', model )
-			throw_if( 'size', size )
-			throw_if( 'quality', quality )
-			throw_if( 'fmt', fmt )
-			
 			self.prompt = prompt
 			self.number = number
 			self.model = model
@@ -1943,18 +1854,11 @@ class Images( GPT ):
 				raise ValueError( 'Expected a JPEG, PNG, WebP or GIF image.' )
 			self.image_url = f'data:image/{formats[ suffix ]};base64,{encode_image( self.file_path )}'
 			self.image_content = { 'type': 'input_image', 'image_url': self.image_url, 'detail': self.detail }
-			self.input = [
-					{
-							'role': 'user',
-							'content': [
-									{ 'type': 'input_text', 'text': self.input_text },
-									self.image_content,
-							],
-					}
-			]
+			self.input = [ { 'role': 'user',
+				'content': [ { 'type': 'input_text', 'text': self.input_text },
+					self.image_content, ], } ]
 			
 			self.request = { 'model': self.model, 'input': self.input }
-			
 			self.apply_response_options( )
 			self.client = OpenAI( api_key=self.api_key )
 			self.complete_response( )

@@ -5,7 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="8e57c923-6b4e-425a-893b-39775ed7a32c" name="Changes" comment="updates">
+      <change beforePath="$PROJECT_DIR$/.idea/gipity.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gipity.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/gpt.py" beforeDir="false" afterPath="$PROJECT_DIR$/gpt.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -28,7 +31,6 @@
           <set>
             <option value="$PROJECT_DIR$/app.py" />
             <option value="$PROJECT_DIR$/gpt.py" />
-            <option value="$PROJECT_DIR$/app.py" />
             <option value="$PROJECT_DIR$/gpt.py" />
           </set>
         </option>
@@ -43,23 +45,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.0" />
-      <entry key="S2" value="1.0" />
-      <entry key="S5" value="1.000000110793411" />
-      <entry key="S10" value="1.0006276049662457" />
-      <entry key="S30" value="1.2349140849532947" />
-      <entry key="S60" value="2.0745807831882663" />
-      <entry key="M2" value="3.3724158095470393" />
-      <entry key="M5" value="5.290956082790552" />
-      <entry key="M10" value="6.642654987775095" />
-      <entry key="M15" value="7.279126579280321" />
-      <entry key="M30" value="8.11714633026218" />
-      <entry key="H1" value="9.016266534176538" />
-      <entry key="H2" value="10.180135016225213" />
-      <entry key="H4" value="11.267235882545517" />
-      <entry key="D1" value="12.650926819456762" />
-      <entry key="W1" value="12.948399930400791" />
+      <entry key="MS100" value="1.0000003081209257" />
+      <entry key="MS500" value="1.0498590774880645" />
+      <entry key="S2" value="1.4725372610579932" />
+      <entry key="S5" value="1.7409253807367544" />
+      <entry key="S10" value="1.8613104012391752" />
+      <entry key="S30" value="2.174714910860745" />
+      <entry key="S60" value="3.0233835709169097" />
+      <entry key="M2" value="4.330543044247571" />
+      <entry key="M5" value="6.264580010690351" />
+      <entry key="M10" value="7.626077071850443" />
+      <entry key="M15" value="8.267010640922898" />
+      <entry key="M30" value="9.110388115412372" />
+      <entry key="H1" value="10.012512348139913" />
+      <entry key="H2" value="11.178015397216598" />
+      <entry key="H4" value="12.266062838642812" />
+      <entry key="D1" value="13.650707293027473" />
+      <entry key="W1" value="13.94836783182491" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -81,23 +83,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.6113201388460343" />
-      <entry key="MS500" value="0.9062619382673344" />
-      <entry key="S2" value="0.9756935525550692" />
-      <entry key="S5" value="0.9902056903513363" />
-      <entry key="S10" value="0.9956857897914354" />
-      <entry key="S30" value="1.228632218217201" />
-      <entry key="S60" value="2.0624467129688733" />
-      <entry key="M2" value="3.3588193060644302" />
-      <entry key="M5" value="5.279913134176986" />
-      <entry key="M10" value="6.634661752972907" />
-      <entry key="M15" value="7.272951893418513" />
-      <entry key="M30" value="8.113520219792688" />
-      <entry key="H1" value="9.014288818362306" />
-      <entry key="H2" value="10.179098644182735" />
-      <entry key="H4" value="11.266704428271904" />
-      <entry key="D1" value="12.65083621851756" />
-      <entry key="W1" value="12.948386934745745" />
+      <entry key="MS100" value="4.96481452584474E-7" />
+      <entry key="MS500" value="0.09504446169261915" />
+      <entry key="S2" value="0.9335888200143089" />
+      <entry key="S5" value="1.4745937454927485" />
+      <entry key="S10" value="1.717826811714399" />
+      <entry key="S30" value="2.1199916086983643" />
+      <entry key="S60" value="2.986870608290689" />
+      <entry key="M2" value="4.304699106156419" />
+      <entry key="M5" value="6.248606988554494" />
+      <entry key="M10" value="7.615608109379062" />
+      <entry key="M15" value="8.259181755740196" />
+      <entry key="M30" value="9.1059324389178" />
+      <entry key="H1" value="10.010119076584363" />
+      <entry key="H2" value="11.176771029671963" />
+      <entry key="H4" value="12.265427328636655" />
+      <entry key="D1" value="13.650599341063865" />
+      <entry key="W1" value="13.948352357241278" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -111,26 +113,26 @@
     <option name="showLibraryContents" value="true" />
     <option name="showMembers" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "last_opened_file_path": "C:/Users/terry/source/repos/Gipity/docs/images",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/terry/source/repos/Gipity/docs/images&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\terry\source\repos\Gipity\docs\images" />
@@ -175,15 +177,8 @@
       <workItem from="1787833084806" duration="483000" />
       <workItem from="1787833831188" duration="266000" />
       <workItem from="1788086805453" duration="2276000" />
-      <workItem from="1797183978658" duration="6296000" />
-    </task>
-    <task id="LOCAL-00030" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781391966107</created>
-      <option name="number" value="00030" />
-      <option name="presentableId" value="LOCAL-00030" />
-      <option name="project" value="LOCAL" />
-      <updated>1781391966107</updated>
+      <workItem from="1797183978658" duration="6528000" />
+      <workItem from="1798399545470" duration="1090000" />
     </task>
     <task id="LOCAL-00031" summary="updates">
       <option name="closed" value="true" />
@@ -569,7 +564,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797199322875</updated>
     </task>
-    <option name="localTasksCounter" value="79" />
+    <task id="LOCAL-00079" summary="updates">
+      <option name="closed" value="true" />
+      <created>1797199492340</created>
+      <option name="number" value="00079" />
+      <option name="presentableId" value="LOCAL-00079" />
+      <option name="project" value="LOCAL" />
+      <updated>1797199492340</updated>
+    </task>
+    <option name="localTasksCounter" value="80" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
