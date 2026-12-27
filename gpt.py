@@ -1164,8 +1164,6 @@ class Chat( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			throw_if( 'prompt', prompt )
-			throw_if( 'model', model )
 			self.response = None
 			self.output_text = None
 			self.build_request( prompt=prompt, model=model,
@@ -5283,8 +5281,6 @@ class VectorStores( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			throw_if( 'store_id', store_id )
-			throw_if( 'query', query )
 			return self.search_store( store_id=store_id, query=query,
 				max_num_results=max_num_results, filters=filters, ranking_options=ranking_options,
 				rewrite_query=rewrite_query )
@@ -5436,7 +5432,6 @@ class VectorStores( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			throw_if( 'store_ids', store_ids )
 			summarize = 'Summarize the most relevant information available in the selected stores.'
 			query = prompt if prompt is not None else summarize
 			return self.answer_with_file_search( store_ids=store_ids, prompt=query, model=model,
