@@ -12304,8 +12304,7 @@ elif mode == 'Prompt Engineering':
 		total_pages = max( 1, math.ceil( total_rows / PAGE_SIZE ) )
 		table_rows = [ ]
 		for r in rows:
-			table_rows.append(
-				{ 'Selected': r[ 0 ] == st.session_state.pe_selected_id, 'PromptsId': r[ 0 ],
+			table_rows.append( { 'Selected': r[ 0 ] == st.session_state.pe_selected_id, 'PromptsId': r[ 0 ],
 					'Title': r[ 1 ], 'Name': r[ 2 ], 'Text': r[ 3 ], 'Version': r[ 4 ],
 					'ID': r[ 5 ] } )
 		edited = st.data_editor( table_rows, hide_index=True, use_container_width=True,
