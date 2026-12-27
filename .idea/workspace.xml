@@ -6,9 +6,8 @@
   <component name="ChangeListManager">
     <list default="true" id="8e57c923-6b4e-425a-893b-39775ed7a32c" name="Changes" comment="updates">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/gpt.py" beforeDir="false" afterPath="$PROJECT_DIR$/gpt.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/stores/sqlite/gipity.db" beforeDir="false" afterPath="$PROJECT_DIR$/stores/sqlite/gipity.db" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -31,6 +30,7 @@
           <set>
             <option value="$PROJECT_DIR$/app.py" />
             <option value="$PROJECT_DIR$/gpt.py" />
+            <option value="$PROJECT_DIR$/app.py" />
             <option value="$PROJECT_DIR$/gpt.py" />
           </set>
         </option>
@@ -178,15 +178,7 @@
       <workItem from="1787833831188" duration="266000" />
       <workItem from="1788086805453" duration="2276000" />
       <workItem from="1797183978658" duration="6528000" />
-      <workItem from="1798399545470" duration="3219000" />
-    </task>
-    <task id="LOCAL-00034" summary="updates">
-      <option name="closed" value="true" />
-      <created>1781393315527</created>
-      <option name="number" value="00034" />
-      <option name="presentableId" value="LOCAL-00034" />
-      <option name="project" value="LOCAL" />
-      <updated>1781393315527</updated>
+      <workItem from="1798399545470" duration="5234000" />
     </task>
     <task id="LOCAL-00035" summary="updates">
       <option name="closed" value="true" />
@@ -572,7 +564,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798400835087</updated>
     </task>
-    <option name="localTasksCounter" value="83" />
+    <task id="LOCAL-00083" summary="updates">
+      <option name="closed" value="true" />
+      <created>1798403020286</created>
+      <option name="number" value="00083" />
+      <option name="presentableId" value="LOCAL-00083" />
+      <option name="project" value="LOCAL" />
+      <updated>1798403020286</updated>
+    </task>
+    <option name="localTasksCounter" value="84" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

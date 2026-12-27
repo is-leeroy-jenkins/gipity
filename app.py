@@ -9025,7 +9025,7 @@ if mode == 'Text':
 	# ------------------------------------------------------------------
 	# Main Chat UI
 	# ------------------------------------------------------------------
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '💬 Text Generation', help=cfg.TEXT_GENERATION )
 		st.divider( )
@@ -9433,7 +9433,7 @@ elif mode == 'Images':
 	# ------------------------------------------------------------------
 	# Main Chat UI
 	# ------------------------------------------------------------------
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '📷 Images API', help=cfg.IMAGES_API )
 		st.divider( )
@@ -9809,7 +9809,7 @@ elif mode == 'Audio':
 	# ------------------------------------------------------------------
 	# Main Chat UI
 	# ------------------------------------------------------------------
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '🎧 Audio API', help=getattr( cfg, 'AUDIO_API',
 			'OpenAI audio transcription, translation, and text-to-speech workflows.' ) )
@@ -10272,7 +10272,7 @@ elif mode == 'Document Q&A':
 	# ------------------------------------------------------------------
 	# Main Chat UI
 	# ------------------------------------------------------------------
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '📖 Document Q & A', help=getattr( cfg, 'DOCUMENT_QNA',
 			'Ask questions against local uploads, OpenAI file IDs, or OpenAI vector stores.' ) )
@@ -10696,7 +10696,7 @@ elif mode == 'Embeddings':
 	# ------------------------------------------------------------------
 	# Main Chat UI
 	# ------------------------------------------------------------------
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '🔣 Embeddings API', help=getattr( cfg, 'EMBEDDINGS_API',
 			'Create vector embeddings from text using the OpenAI Embeddings API.' ) )
@@ -10995,7 +10995,7 @@ elif mode == 'Files':
 		if 'files_table_selector' in st.session_state:
 			del st.session_state[ 'files_table_selector' ]
 	
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	
 	with center:
 		st.subheader( '📁 Files API', help=getattr( cfg, 'FILES_API',
@@ -11968,7 +11968,8 @@ elif mode == 'Vector Stores':
 			
 			# ----- List Files ------
 			with file_action_c2:
-				if st.button( 'List Files', key='list_vector_store_files', width='stretch', icon='🔢' ):
+				if st.button( 'List Files', key='list_vector_store_files',
+						width='stretch', icon='🔢' ):
 					with st.spinner( 'Listing vector store files…' ):
 						try:
 							rows = run_vector_store_list_files( vector=vector,
@@ -12184,7 +12185,7 @@ elif mode == 'Prompt Engineering':
 	TABLE = 'Prompts'
 	PAGE_SIZE = 10
 	st.session_state.setdefault( 'pe_cascade_enabled', False )
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '📝 Prompt Engineering', help=cfg.PROMPT_ENGINEERING )
 		st.divider( )
@@ -12367,7 +12368,7 @@ elif mode == 'Prompt Engineering':
 # DATA EXPORT MODE
 # ==============================================================================
 elif mode == 'Data Export':
-	left, center, right = st.columns( [ 0.05, 0.9, 0.05 ] )
+	left, center, right = st.columns( [ 0.025, 0.95, 0.025 ] )
 	with center:
 		st.subheader( '📭  Export' )
 		st.divider( )
