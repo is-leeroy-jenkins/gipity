@@ -12012,13 +12012,13 @@ elif mode == 'Vector Stores':
 									exception.method = 'module'
 									Logger( ).write( exception )
 									pass
-					except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Attach file failed: {exc}' )
+						except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Attach file failed: {exc}' )
 			
 			# ----- List Files ------
 			with file_action_c2:
