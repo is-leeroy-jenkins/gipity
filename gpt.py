@@ -4806,7 +4806,6 @@ class VectorStores( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			self.store_id = self.validate_store_id( store_id )
 			if description is not None:
 				msg = 'OpenAI supports a vector store description only during creation.'
 				raise ValueError( msg )
@@ -4816,7 +4815,8 @@ class VectorStores( GPT ):
 				self.request[ 'name' ] = self.name
 			self.apply_store_options( metadata, expires_after )
 			if not self.request:
-				return self.retrieve( self.store_id )
+				return self.retrieve( store_id )
+			self.store_id = self.validate_store_id( store_id )
 			self.client = OpenAI( api_key=self.api_key )
 			self.response = self.client.vector_stores.update( vector_store_id=self.store_id,
 				**self.request )
@@ -4920,7 +4920,6 @@ class VectorStores( GPT ):
 			Error: Validation or processing failed. The underlying error is logged.
 		"""
 		try:
-			throw_if( 'store_id', store_id )
 			return self.list_files( store_id=store_id, limit=limit, order=order,
 				after=after, before=before )
 		except Exception as e:
