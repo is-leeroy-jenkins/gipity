@@ -8900,10 +8900,25 @@ if 'system_instructions' not in st.session_state:
 	st.session_state[ 'system_instructions' ] = ''
 st.set_page_config( page_title='Gipity', page_icon=cfg.FAVICON, layout='wide',
 	initial_sidebar_state='collapsed' )
+
+st.html("""
+<style>
+[data-testid="stSidebar"] {
+    background: rgba(24, 27, 32, 0.72);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    background: transparent;
+}
+</style>
+""")
+
 st.caption( cfg.APP_SUBTITLE )
 inject_response_css( )
 init_state( )
-
 # ==============================================================================
 # Sidebar
 # ==============================================================================
