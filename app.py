@@ -11660,37 +11660,17 @@ elif mode == 'Vector Stores':
 					args=( { 'stores_chunking_strategy': 'auto', 'stores_chunk_size': 800,
 						'stores_chunk_overlap': 400 }, ) )
 			
-			# ----- File Controls ------
-			with st.expander( label='File Controls', icon='📎', expanded=False,
+			# ----- File Processing Controls ------
+			with st.expander( label='File Processing Controls', icon='📎', expanded=False,
 					width='stretch' ):
-				file_c1, file_c2 = st.columns( [ 0.5, 0.5 ], border=True, gap='xxsmall' )
-				
-				# ----- ID ------
-				with file_c1:
-					st.text_input( label='File ID', key='stores_file_id',
-						value=st.session_state.get( 'stores_file_id', '' ),
-						help='OpenAI file ID used when attaching or managing one vector store '
-						     'file.',
-						width='stretch', placeholder='file-...' )
-				
-				# ----- IDs ------
-				with file_c2:
-					st.text_input( label='File IDs', key='stores_file_ids',
-						value=st.session_state.get( 'stores_file_ids', '' ),
-						help='Comma-delimited OpenAI file IDs used for create/store file batch '
-						     'workflows.',
-						width='stretch', placeholder='file-..., file-...' )
-				
-				# ----- File Attributes ------
 				st.text_area( label='File Attributes JSON', key='stores_file_attributes',
 					value=st.session_state.get( 'stores_file_attributes', '' ), height=90,
 					width='stretch',
-					help='Optional JSON object used as vector store file attributes.',
+					help='Optional JSON object used when attaching files or creating file batches.',
 					placeholder='{ "source": "manual-upload" }' )
 				st.button( 'Reset File Controls', key='reset_stores_file_controls',
 					width=200, on_click=st.session_state.update,
-					args=( { 'stores_file_id': '', 'stores_file_ids': '',
-						'stores_file_attributes': '' }, ) )
+					args=( { 'stores_file_attributes': '' }, ) )
 			
 			# ----- Search Controls ------
 			with st.expander( label='Search Controls', icon='🔎', expanded=False,
@@ -11756,171 +11736,170 @@ elif mode == 'Vector Stores':
 		with left_col:
 			st.markdown( '#### Vector Store Management' )
 			
-			# ----- Create Stores ------
-			create_c1, create_c2 = st.columns( [ 0.5, 0.5 ] )
-			with create_c1:
-				if st.button( 'Create Store', key='create_vector_store', width='stretch', icon='➕' ):
-					with st.spinner( 'Creating vector store…' ):
-						try:
-							result = run_vector_store_create( vector )
-							if result.get( 'id' ):
-								st.success( f"Created vector store: {result.get( 'id' )}" )
-								try:
-									rows = run_vector_store_list( vector )
-									st.session_state[ 'stores_table' ] = rows
-								except Exception as e:
-									exception = Error( e )
-									exception.module = 'app'
-									exception.cause = 'module'
-									exception.method = 'module'
-									Logger( ).write( exception )
-									pass
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Create vector store failed: {exc}' )
-			
-			# ----- List Stores ------
-			with create_c2:
-				if st.button( 'List Stores', key='list_vector_stores', width='stretch', icon='🔢' ):
-					with st.spinner( 'Listing vector stores…' ):
-						try:
-							rows = run_vector_store_list( vector )
-							if len( rows ) > 0:
-								st.success( f'Listed {len( rows )} vector store(s).' )
-							else:
-								st.info( 'No vector stores were returned.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'List vector stores failed: {exc}' )
-			
-			# ----- Current Store ------
-			current_c1, current_c2, current_c3 = st.columns(
-				[ 0.34, 0.33, 0.33 ], border=True, gap='xxsmall' )
-			store_rows = st.session_state.get( 'stores_table', [ ] )
-			store_options = build_vector_store_selection_options( store_rows )
-			store_labels = [ '' ] + list( store_options.keys( ) )
-			if st.session_state.get( 'stores_selected_label' ) not in store_labels:
-				st.session_state[ 'stores_selected_label' ] = ''
-			
-			with current_c1:
-				selected_label = st.selectbox( label='Selected Vector Store',
-					options=store_labels, key='stores_selected_label',
-					help='Select a vector store',
-					index=store_labels.index( st.session_state.get(
-						'stores_selected_label', '' ) ) if st.session_state.get(
-						'stores_selected_label' ) in store_labels else None,
-					placeholder='Options' )
-				selected_from_table = get_selected_vector_store_id(
-					selected_label=selected_label, options=store_options )
-				manual_id = st.session_state.get( 'stores_manual_id', '' )
-				selected_store_id = selected_from_table or (
-					manual_id.strip( ) if isinstance( manual_id,
-						str ) and manual_id.strip( ) else
-					st.session_state.get( 'stores_id', '' ) )
-			
-			with current_c2:
-				st.text_input( label='Manual Vector Store ID', key='stores_manual_id',
-					value=st.session_state.get( 'stores_manual_id', '' ),
-					help='Optional direct vector store ID. Use this if the store is not in '
-					     'the current table.',
-					width='stretch', placeholder='vs_...' )
-			
-			with current_c3:
-				st.text_input( label='Resolved Store ID',
-					value=selected_store_id or '', disabled=True,
-					key='stores_selected_id_display',
-					help='Resolved vector store ID used by store, file, batch, search, and '
-					     'answer actions.',
-					width='stretch' )
-			
-			st.button( 'Reset Current Store', key='reset_stores_current_store',
-				width=200, on_click=st.session_state.update,
-				args=( { 'stores_selected_label': '', 'stores_manual_id': '',
-					'stores_id': '' }, ) )
-			
-			# ----- Retrieve Stores ------
-			retrieve_c1, retrieve_c2, retrieve_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
-			with retrieve_c1:
-				if st.button( 'Retrieve Store', key='retrieve_vector_store', width='stretch', icon='🔍' ):
-					with st.spinner( 'Retrieving vector store…' ):
-						try:
-							result = run_vector_store_retrieve( vector=vector,
-								store_id=selected_store_id )
-							if result:
-								st.success( 'Vector store metadata retrieved.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Retrieve vector store failed: {exc}' )
-			
-			# ----- Update Stores ------
-			with retrieve_c2:
-				if st.button( 'Update Store', key='update_vector_store', width='stretch', icon='🔼' ):
-					with st.spinner( 'Updating vector store…' ):
-						try:
-							result = run_vector_store_update( vector=vector,
-								store_id=selected_store_id )
-							if result:
-								st.success( 'Vector store updated.' )
-								try:
-									rows = run_vector_store_list( vector )
-									st.session_state[ 'stores_table' ] = rows
-								except Exception as e:
-									exception = Error( e )
-									exception.module = 'app'
-									exception.cause = 'module'
-									exception.method = 'module'
-									Logger( ).write( exception )
-									pass
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Update vector store failed: {exc}' )
-			
-			# ----- Delete Stores ------
-			with retrieve_c3:
-				if st.button( 'Delete Store', key='delete_vector_store', width='stretch', icon='❌' ):
-					with st.spinner( 'Deleting vector store…' ):
-						try:
-							result = run_vector_store_delete( vector=vector,
-								store_id=selected_store_id )
-							if result.get( 'deleted' ) is True:
-								st.success( 'Vector store deleted.' )
-								try:
-									rows = run_vector_store_list( vector )
-									st.session_state[ 'stores_table' ] = rows
-								except Exception as e:
-									exception = Error( e )
-									exception.module = 'app'
-									exception.cause = 'module'
-									exception.method = 'module'
-									Logger( ).write( exception )
-									pass
-							elif result:
-								st.warning( 'Delete request completed without confirmed '
-								            'deletion.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Delete vector store failed: {exc}' )
-			
+			with st.container( border=True ):
+				st.markdown( '##### Store Collection' )
+				# ----- Create Stores ------
+				create_c1, create_c2 = st.columns( [ 0.5, 0.5 ] )
+				with create_c1:
+					if st.button( 'Create Store', key='create_vector_store', width='stretch', icon='➕' ):
+						with st.spinner( 'Creating vector store…' ):
+							try:
+								result = run_vector_store_create( vector )
+								if result.get( 'id' ):
+									st.success( f"Created vector store: {result.get( 'id' )}" )
+									try:
+										rows = run_vector_store_list( vector )
+										st.session_state[ 'stores_table' ] = rows
+									except Exception as e:
+										exception = Error( e )
+										exception.module = 'app'
+										exception.cause = 'module'
+										exception.method = 'module'
+										Logger( ).write( exception )
+										pass
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Create vector store failed: {exc}' )
+				
+				# ----- List Stores ------
+				with create_c2:
+					if st.button( 'List Stores', key='list_vector_stores', width='stretch', icon='🔢' ):
+						with st.spinner( 'Listing vector stores…' ):
+							try:
+								rows = run_vector_store_list( vector )
+								if len( rows ) > 0:
+									st.success( f'Listed {len( rows )} vector store(s).' )
+								else:
+									st.info( 'No vector stores were returned.' )
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'List vector stores failed: {exc}' )
+				
+			with st.container( border=True ):
+				st.markdown( '##### Manage Selected Store' )
+				# ----- Current Store ------
+				current_c1, current_c2, current_c3 = st.columns(
+					[ 0.34, 0.33, 0.33 ], border=True, gap='xxsmall' )
+				store_rows = st.session_state.get( 'stores_table', [ ] )
+				store_options = build_vector_store_selection_options( store_rows )
+				store_labels = [ '' ] + list( store_options.keys( ) )
+				if st.session_state.get( 'stores_selected_label' ) not in store_labels:
+					st.session_state[ 'stores_selected_label' ] = ''
+				
+				with current_c1:
+					selected_label = st.selectbox( label='Selected Vector Store',
+						options=store_labels, key='stores_selected_label',
+						help='Select a vector store',
+						index=store_labels.index( st.session_state.get(
+							'stores_selected_label', '' ) ) if st.session_state.get(
+							'stores_selected_label' ) in store_labels else None,
+						placeholder='Options' )
+					selected_from_table = get_selected_vector_store_id(
+						selected_label=selected_label, options=store_options )
+					manual_id = st.session_state.get( 'stores_manual_id', '' )
+					selected_store_id = selected_from_table or (
+						manual_id.strip( ) if isinstance( manual_id,
+							str ) and manual_id.strip( ) else
+						st.session_state.get( 'stores_id', '' ) )
+				
+				with current_c2:
+					st.text_input( label='Manual Vector Store ID', key='stores_manual_id',
+						value=st.session_state.get( 'stores_manual_id', '' ),
+						help='Optional direct vector store ID. Use this if the store is not in '
+						     'the current table.',
+						width='stretch', placeholder='vs_...' )
+				
+				with current_c3:
+					st.text_input( label='Resolved Store ID',
+						value=selected_store_id or '', disabled=True,
+						key='stores_selected_id_display',
+						help='Resolved vector store ID used by store, file, batch, search, and '
+						     'answer actions.',
+						width='stretch' )
+				
+				# ----- Retrieve Stores ------
+				retrieve_c1, retrieve_c2, retrieve_c3, retrieve_c4 = st.columns( [ 0.25, 0.25, 0.25, 0.25 ] )
+				with retrieve_c1:
+					if st.button( 'Retrieve Store', key='retrieve_vector_store', width='stretch', icon='🔍' ):
+						with st.spinner( 'Retrieving vector store…' ):
+							try:
+								result = run_vector_store_retrieve( vector=vector,
+									store_id=selected_store_id )
+								if result:
+									st.success( 'Vector store metadata retrieved.' )
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Retrieve vector store failed: {exc}' )
+				
+				# ----- Update Stores ------
+				with retrieve_c2:
+					if st.button( 'Update Store', key='update_vector_store', width='stretch', icon='🔼' ):
+						with st.spinner( 'Updating vector store…' ):
+							try:
+								result = run_vector_store_update( vector=vector,
+									store_id=selected_store_id )
+								if result:
+									st.success( 'Vector store updated.' )
+									try:
+										rows = run_vector_store_list( vector )
+										st.session_state[ 'stores_table' ] = rows
+									except Exception as e:
+										exception = Error( e )
+										exception.module = 'app'
+										exception.cause = 'module'
+										exception.method = 'module'
+										Logger( ).write( exception )
+										pass
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Update vector store failed: {exc}' )
+				
+				# ----- Delete Stores ------
+				with retrieve_c3:
+					if st.button( 'Delete Store', key='delete_vector_store', width='stretch', icon='❌' ):
+						with st.spinner( 'Deleting vector store…' ):
+							try:
+								result = run_vector_store_delete( vector=vector,
+									store_id=selected_store_id )
+								if result.get( 'deleted' ) is True:
+									st.success( 'Vector store deleted.' )
+									try:
+										rows = run_vector_store_list( vector )
+										st.session_state[ 'stores_table' ] = rows
+									except Exception as e:
+										exception = Error( e )
+										exception.module = 'app'
+										exception.cause = 'module'
+										exception.method = 'module'
+										Logger( ).write( exception )
+										pass
+								elif result:
+									st.warning( 'Delete request completed without confirmed '
+									            'deletion.' )
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Delete vector store failed: {exc}' )
+				
 			st.markdown( cfg.BLUE_DIVIDER, unsafe_allow_html=True )
 			
 			st.markdown( '#### Vector Stores' )
@@ -11986,9 +11965,13 @@ elif mode == 'Vector Stores':
 				selected_label=selected_file_label, options=file_options ) or st.session_state.get(
 					'stores_file_id', '' )
 			
-			# ----- File Actions ------
-			file_action_c1, file_action_c2, file_action_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
-			with file_action_c1:
+			file_attach_c1, file_attach_c2 = st.columns( [ 0.65, 0.35 ] )
+			with file_attach_c1:
+				st.text_input( label='File ID', key='stores_file_id',
+					value=st.session_state.get( 'stores_file_id', '' ),
+					help='OpenAI file ID to attach to the selected vector store.',
+					width='stretch', placeholder='file-...' )
+			with file_attach_c2:
 				if st.button( 'Attach File', key='attach_vector_store_file',
 						width='stretch', icon='📎' ):
 					with st.spinner( 'Attaching file…' ):
@@ -12016,7 +11999,8 @@ elif mode == 'Vector Stores':
 								Logger( ).write( exception )
 								st.error( f'Attach file failed: {exc}' )
 			
-			with file_action_c2:
+			file_list_c1, = st.columns( [ 1.0 ] )
+			with file_list_c1:
 				if st.button( 'List Files', key='list_vector_store_files',
 						width='stretch', icon='🔢' ):
 					with st.spinner( 'Listing vector store files…' ):
@@ -12035,7 +12019,22 @@ elif mode == 'Vector Stores':
 							Logger( ).write( exception )
 							st.error( f'List vector store files failed: {exc}' )
 			
-			with file_action_c3:
+			# ----- Selected File and Delete Action ------
+			selected_file_c1, selected_file_c2 = st.columns( [ 0.7, 0.3 ] )
+			with selected_file_c1:
+				file_rows = st.session_state.get( 'stores_files_table', [ ] )
+				file_options = build_vector_store_file_selection_options( file_rows )
+				file_labels = [ '' ] + list( file_options.keys( ) )
+				if st.session_state.get( 'stores_file_selected_label' ) not in file_labels:
+					st.session_state[ 'stores_file_selected_label' ] = ''
+				st.selectbox( label='Selected File', options=file_labels,
+					key='stores_file_selected_label',
+					help='Select a vector store file to delete.',
+					index=file_labels.index( st.session_state.get( 'stores_file_selected_label',
+						'' ) ) if st.session_state.get(
+						'stores_file_selected_label' ) in file_labels else None,
+					placeholder='Options' )
+			with selected_file_c2:
 				if st.button( 'Delete File', key='delete_vector_store_file',
 						width='stretch', icon='❌' ):
 					with st.spinner( 'Deleting vector store file…' ):
@@ -12066,33 +12065,21 @@ elif mode == 'Vector Stores':
 							Logger( ).write( exception )
 							st.error( f'Delete vector store file failed: {exc}' )
 			
-			# ----- Selected File ------
-			file_rows = st.session_state.get( 'stores_files_table', [ ] )
-			file_options = build_vector_store_file_selection_options( file_rows )
-			file_labels = [ '' ] + list( file_options.keys( ) )
-			if st.session_state.get( 'stores_file_selected_label' ) not in file_labels:
-				st.session_state[ 'stores_file_selected_label' ] = ''
-			st.selectbox( label='Selected File', options=file_labels,
-				key='stores_file_selected_label',
-				help='Select a vector store file from the latest file list.',
-				index=file_labels.index( st.session_state.get( 'stores_file_selected_label',
-					'' ) ) if st.session_state.get(
-					'stores_file_selected_label' ) in file_labels else None,
-				placeholder='Options' )
-			
 			render_vector_store_files_table( st.session_state.get( 'stores_files_table', [ ] ) )
+			st.button( 'Reset File Controls', key='reset_stores_file_panel', width=200,
+				on_click=st.session_state.update,
+				args=( { 'stores_file_id': '', 'stores_file_selected_label': '' }, ) )
 		
 		# ----- File Batches ------
 		with batch_col:
 			st.markdown( '#### File Batches' )
-			st.text_input( label='Batch ID', key='stores_batch_id',
-				value=st.session_state.get( 'stores_batch_id', '' ),
-				help='Vector store file batch ID used for retrieve/cancel workflows.',
-				width='stretch', placeholder='vsfb_...' )
-			
-			# ----- Create  ------
-			batch_c1, batch_c2, batch_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
-			with batch_c1:
+			batch_create_c1, batch_create_c2 = st.columns( [ 0.7, 0.3 ] )
+			with batch_create_c1:
+				st.text_input( label='File IDs', key='stores_file_ids',
+					value=st.session_state.get( 'stores_file_ids', '' ),
+					help='Comma-delimited OpenAI file IDs to add to the selected store.',
+					width='stretch', placeholder='file-..., file-...' )
+			with batch_create_c2:
 				if st.button( 'Create Batch', key='create_vector_store_batch', width='stretch' ):
 					with st.spinner( 'Creating vector store file batch…' ):
 						try:
@@ -12109,7 +12096,13 @@ elif mode == 'Vector Stores':
 							st.error( f'Create batch failed: {exc}' )
 
 			# ----- Retrieve ------
-			with batch_c2:
+			batch_action_c1, batch_action_c2, batch_action_c3 = st.columns( [ 0.5, 0.25, 0.25 ] )
+			with batch_action_c1:
+				st.text_input( label='Batch ID', key='stores_batch_id',
+					value=st.session_state.get( 'stores_batch_id', '' ),
+					help='Batch ID used by the retrieve and cancel actions.',
+					width='stretch', placeholder='vsfb_...' )
+			with batch_action_c2:
 				if st.button( 'Retrieve Batch', key='retrieve_vector_store_batch',
 						width='stretch' ):
 					with st.spinner( 'Retrieving vector store file batch…' ):
@@ -12127,7 +12120,7 @@ elif mode == 'Vector Stores':
 							st.error( f'Retrieve batch failed: {exc}' )
 			
 			# ----- Cancel ------
-			with batch_c3:
+			with batch_action_c3:
 				if st.button( 'Cancel Batch', key='cancel_vector_store_batch', width='stretch' ):
 					with st.spinner( 'Cancelling vector store file batch…' ):
 						try:
@@ -12142,6 +12135,9 @@ elif mode == 'Vector Stores':
 							exception.method = 'module'
 							Logger( ).write( exception )
 							st.error( f'Cancel batch failed: {exc}' )
+			st.button( 'Reset Batch Controls', key='reset_stores_batch_controls', width=200,
+				on_click=st.session_state.update,
+				args=( { 'stores_file_ids': '', 'stores_batch_id': '' }, ) )
 			batch_result = st.session_state.get( 'stores_batch_result', { } )
 			if isinstance( batch_result, dict ) and len( batch_result ) > 0:
 				render_vector_store_batch_result( batch_result )
