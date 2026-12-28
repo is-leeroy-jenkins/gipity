@@ -8913,7 +8913,10 @@ st.html("""
 }
 
 [data-testid="stHeader"] {
-    background: rgba(14, 16, 22, 0.48);
+    background:
+        radial-gradient(ellipse 34rem 8rem at 2rem 3rem,
+                        rgba(0, 120, 252, 0.22), transparent 72%),
+        rgba(14, 16, 22, 0.48);
     backdrop-filter: blur(24px) saturate(160%);
     -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
