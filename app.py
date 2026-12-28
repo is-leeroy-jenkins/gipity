@@ -8903,20 +8903,25 @@ st.set_page_config( page_title='Gipity', page_icon=cfg.FAVICON, layout='wide',
 
 st.html("""
 <style>
-.stApp {
+html,
+body,
+#root {
+    min-height: 100vh;
     background:
         radial-gradient(ellipse 34rem 28rem at 2rem 2rem,
                         rgba(0, 120, 252, 0.22), transparent 72%),
         radial-gradient(ellipse 28rem 24rem at 5rem 38rem,
                         rgba(80, 48, 150, 0.16), transparent 70%),
         #141414;
+    background-attachment: fixed;
+}
+
+.stApp {
+    background: transparent;
 }
 
 [data-testid="stHeader"] {
-    background:
-        radial-gradient(ellipse 34rem 8rem at 2rem 3rem,
-                        rgba(0, 120, 252, 0.22), transparent 72%),
-        rgba(14, 16, 22, 0.48);
+    background: rgba(14, 16, 22, 0.20);
     backdrop-filter: blur(24px) saturate(160%);
     -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
