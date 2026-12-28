@@ -8905,11 +8905,17 @@ st.html("""
 <style>
 .stApp {
     background:
-        radial-gradient(ellipse 34rem 28rem at 2rem 8rem,
+        radial-gradient(ellipse 34rem 28rem at 2rem 2rem,
                         rgba(0, 120, 252, 0.22), transparent 72%),
         radial-gradient(ellipse 28rem 24rem at 5rem 38rem,
                         rgba(80, 48, 150, 0.16), transparent 70%),
         #141414;
+}
+
+[data-testid="stHeader"] {
+    background: rgba(14, 16, 22, 0.48);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
 
 [data-testid="stSidebar"] {
