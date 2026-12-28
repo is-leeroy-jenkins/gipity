@@ -8921,7 +8921,7 @@ body,
 }
 
 [data-testid="stHeader"] {
-    background: rgba(14, 16, 22, 0.20);
+    background: transparent;
     backdrop-filter: blur(24px) saturate(160%);
     -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
