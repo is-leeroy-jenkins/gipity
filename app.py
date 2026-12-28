@@ -8922,8 +8922,6 @@ body,
 
 [data-testid="stHeader"] {
     background: transparent;
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
 
 [data-testid="stSidebar"] {
