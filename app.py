@@ -11989,8 +11989,18 @@ elif mode == 'Vector Stores':
 		with file_col:
 			st.markdown( '#### Vector Store Files' )
 			
-			# ----- Attach and List Files ------
-			file_action_c1, file_action_c2 = st.columns( [ 0.5, 0.5 ] )
+			file_rows = st.session_state.get( 'stores_files_table', [ ] )
+			file_options = build_vector_store_file_selection_options( file_rows )
+			file_labels = [ '' ] + list( file_options.keys( ) )
+			if st.session_state.get( 'stores_file_selected_label' ) not in file_labels:
+				st.session_state[ 'stores_file_selected_label' ] = ''
+			selected_file_label = st.session_state.get( 'stores_file_selected_label', '' )
+			selected_file_id = get_selected_vector_store_file_id(
+				selected_label=selected_file_label, options=file_options ) or st.session_state.get(
+					'stores_file_id', '' )
+			
+			# ----- File Actions ------
+			file_action_c1, file_action_c2, file_action_c3 = st.columns( [ 0.34, 0.33, 0.33 ] )
 			with file_action_c1:
 				if st.button( 'Attach File', key='attach_vector_store_file',
 						width='stretch', icon='📎' ):
@@ -12011,13 +12021,13 @@ elif mode == 'Vector Stores':
 									exception.method = 'module'
 									Logger( ).write( exception )
 									pass
-						except Exception as exc:
-								exception = Error( exc )
-								exception.module = 'app'
-								exception.cause = 'module'
-								exception.method = 'module'
-								Logger( ).write( exception )
-								st.error( f'Attach file failed: {exc}' )
+					except Exception as exc:
+							exception = Error( exc )
+							exception.module = 'app'
+							exception.cause = 'module'
+							exception.method = 'module'
+							Logger( ).write( exception )
+						st.error( f'Attach file failed: {exc}' )
 			
 			with file_action_c2:
 				if st.button( 'List Files', key='list_vector_store_files',
@@ -12030,36 +12040,15 @@ elif mode == 'Vector Stores':
 								st.success( f'Listed {len( rows )} vector store file(s).' )
 							else:
 								st.info( 'No files are attached to this vector store.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'List vector store files failed: {exc}' )
+					except Exception as exc:
+						exception = Error( exc )
+						exception.module = 'app'
+						exception.cause = 'module'
+						exception.method = 'module'
+						Logger( ).write( exception )
+						st.error( f'List vector store files failed: {exc}' )
 			
-			# ----- Select and Delete File ------
-			file_selection_c1, file_selection_c2 = st.columns( [ 0.5, 0.5 ] )
-			with file_selection_c1:
-				file_rows = st.session_state.get( 'stores_files_table', [ ] )
-				file_options = build_vector_store_file_selection_options( file_rows )
-				file_labels = [ '' ] + list( file_options.keys( ) )
-				if st.session_state.get( 'stores_file_selected_label' ) not in file_labels:
-					st.session_state[ 'stores_file_selected_label' ] = ''
-				
-				selected_file_label = st.selectbox( label='Selected File', options=file_labels,
-					key='stores_file_selected_label',
-					help='Select a vector store file from the latest file list.',
-					index=file_labels.index( st.session_state.get( 'stores_file_selected_label',
-						'' ) ) if st.session_state.get(
-						'stores_file_selected_label' ) in file_labels else None,
-					placeholder='Options' )
-				
-				selected_file_id = get_selected_vector_store_file_id(
-					selected_label=selected_file_label, options=file_options ) or st.session_state.get(
-						'stores_file_id', '' )
-			
-			with file_selection_c2:
+			with file_action_c3:
 				if st.button( 'Delete File', key='delete_vector_store_file',
 						width='stretch', icon='❌' ):
 					with st.spinner( 'Deleting vector store file…' ):
@@ -12089,6 +12078,20 @@ elif mode == 'Vector Stores':
 							exception.method = 'module'
 							Logger( ).write( exception )
 							st.error( f'Delete vector store file failed: {exc}' )
+			
+			# ----- Selected File ------
+			file_rows = st.session_state.get( 'stores_files_table', [ ] )
+			file_options = build_vector_store_file_selection_options( file_rows )
+			file_labels = [ '' ] + list( file_options.keys( ) )
+			if st.session_state.get( 'stores_file_selected_label' ) not in file_labels:
+				st.session_state[ 'stores_file_selected_label' ] = ''
+			st.selectbox( label='Selected File', options=file_labels,
+				key='stores_file_selected_label',
+				help='Select a vector store file from the latest file list.',
+				index=file_labels.index( st.session_state.get( 'stores_file_selected_label',
+					'' ) ) if st.session_state.get(
+					'stores_file_selected_label' ) in file_labels else None,
+				placeholder='Options' )
 			
 			render_vector_store_files_table( st.session_state.get( 'stores_files_table', [ ] ) )
 		
