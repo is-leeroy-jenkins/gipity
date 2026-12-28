@@ -11736,51 +11736,53 @@ elif mode == 'Vector Stores':
 		with left_col:
 			st.markdown( '#### Vector Store Management' )
 			
-			# ----- Create Stores ------
-			create_c1, create_c2 = st.columns( [ 0.5, 0.5 ] )
-			with create_c1:
-				if st.button( 'Create Store', key='create_vector_store', width='stretch', icon='➕' ):
-					with st.spinner( 'Creating vector store…' ):
-						try:
-							result = run_vector_store_create( vector )
-							if result.get( 'id' ):
-								st.success( f"Created vector store: {result.get( 'id' )}" )
-								try:
-									rows = run_vector_store_list( vector )
-									st.session_state[ 'stores_table' ] = rows
-								except Exception as e:
-									exception = Error( e )
-									exception.module = 'app'
-									exception.cause = 'module'
-									exception.method = 'module'
-									Logger( ).write( exception )
-									pass
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'Create vector store failed: {exc}' )
-			
-			# ----- List Stores ------
-			with create_c2:
-				if st.button( 'List Stores', key='list_vector_stores', width='stretch', icon='🔢' ):
-					with st.spinner( 'Listing vector stores…' ):
-						try:
-							rows = run_vector_store_list( vector )
-							if len( rows ) > 0:
-								st.success( f'Listed {len( rows )} vector store(s).' )
-							else:
-								st.info( 'No vector stores were returned.' )
-						except Exception as exc:
-							exception = Error( exc )
-							exception.module = 'app'
-							exception.cause = 'module'
-							exception.method = 'module'
-							Logger( ).write( exception )
-							st.error( f'List vector stores failed: {exc}' )
-			
+			with st.container( border=True ):
+				st.markdown( '##### Store Collection' )
+				# ----- Create Stores ------
+				create_c1, create_c2 = st.columns( [ 0.5, 0.5 ] )
+				with create_c1:
+					if st.button( 'Create Store', key='create_vector_store', width='stretch', icon='➕' ):
+						with st.spinner( 'Creating vector store…' ):
+							try:
+								result = run_vector_store_create( vector )
+								if result.get( 'id' ):
+									st.success( f"Created vector store: {result.get( 'id' )}" )
+									try:
+										rows = run_vector_store_list( vector )
+										st.session_state[ 'stores_table' ] = rows
+									except Exception as e:
+										exception = Error( e )
+										exception.module = 'app'
+										exception.cause = 'module'
+										exception.method = 'module'
+										Logger( ).write( exception )
+										pass
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'Create vector store failed: {exc}' )
+				
+				# ----- List Stores ------
+				with create_c2:
+					if st.button( 'List Stores', key='list_vector_stores', width='stretch', icon='🔢' ):
+						with st.spinner( 'Listing vector stores…' ):
+							try:
+								rows = run_vector_store_list( vector )
+								if len( rows ) > 0:
+									st.success( f'Listed {len( rows )} vector store(s).' )
+								else:
+									st.info( 'No vector stores were returned.' )
+							except Exception as exc:
+								exception = Error( exc )
+								exception.module = 'app'
+								exception.cause = 'module'
+								exception.method = 'module'
+								Logger( ).write( exception )
+								st.error( f'List vector stores failed: {exc}' )
+				
 			with st.container( border=True ):
 				st.markdown( '##### Manage Selected Store' )
 				# ----- Current Store ------
